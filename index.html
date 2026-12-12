@@ -36,15 +36,19 @@
     <script type="module">
         import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
         import { getAuth, signInAnonymously } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
-        import { getFirestore, doc, setDoc, getDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+        import { getDatabase, ref, get, set, onValue } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-database.js";
 
+        // =========================================================================
+        // 1. ໃສ່ FIREBASE CONFIG + databaseURL ຂອງທ່ານບ່ອນນີ້ (ໃຫ້ຄືກັນກັບ admin.html)
+        // =========================================================================
         const FIREBASE_CONFIG = {
-            apiKey: "AIzaSyA57m0WRq_ruzbSpg-ntjaDIs2FEuLsSL4",
-            authDomain: "sipasongstore.firebaseapp.com",
-            projectId: "sipasongstore",
-            storageBucket: "sipasongstore.firebasestorage.app",
-            messagingSenderId: "1093973304619",
-            appId: "1:1093973304619:web:2567b33de55871c41f916e"
+            apiKey: "AIzaSyAmrkz0hWjTeFsfN9CL-YqF2f7YuoZeedw",
+            authDomain: "topup-42fdf.firebaseapp.com",
+            databaseURL: "https://topup-42fdf-default-rtdb.asia-southeast1.firebasedatabase.app",
+            projectId: "topup-42fdf",
+            storageBucket: "topup-42fdf.firebasestorage.app",
+            messagingSenderId: "573614357494",
+            appId: "1:573614357494:web:c9947a02462682fe11e5d7",
         };
 
         const DEFAULT_QR_SVG = `data:image/svg+xml;utf8,` + encodeURIComponent(`
@@ -97,7 +101,7 @@
             }
         };
 
-        let storeDocRef = null;
+        let storeRef = null;
         let isCloudSynced = false;
         let sfxEnabled = true;
         let storeData = JSON.parse(JSON.stringify(INITIAL_STORE_DATA));
@@ -108,6 +112,16 @@
             category: 'all',
             search: ''
         };
+
+        function normalizeStorePayload(raw) {
+            return {
+                users: Array.isArray(raw?.users) ? raw.users : [],
+                products: Array.isArray(raw?.products) ? raw.products : [],
+                topups: Array.isArray(raw?.topups) ? raw.topups : [],
+                orders: Array.isArray(raw?.orders) ? raw.orders : [],
+                settings: { ...INITIAL_STORE_DATA.settings, ...(raw?.settings || {}) }
+            };
+        }
 
         function playClick() {
             if (!sfxEnabled) return;
@@ -135,42 +149,46 @@
             try {
                 const app = initializeApp(FIREBASE_CONFIG);
                 const auth = getAuth(app);
-                const db = getFirestore(app);
+                const db = getDatabase(app);
                 await signInAnonymously(auth);
 
-                storeDocRef = doc(db, 'sipasongstore', 'main');
-                const snap = await getDoc(storeDocRef);
+                storeRef = ref(db, 'sipasongstore/main');
+                const snap = await get(storeRef);
                 if (!snap.exists()) {
-                    await setDoc(storeDocRef, storeData);
+                    await set(storeRef, storeData);
                 } else {
-                    storeData = { ...storeData, ...snap.data() };
+                    storeData = normalizeStorePayload(snap.val());
                 }
 
                 isCloudSynced = true;
                 render();
 
-                onSnapshot(storeDocRef, (docSnap) => {
-                    if (docSnap.exists()) {
+                onValue(storeRef, (snapshot) => {
+                    if (snapshot.exists()) {
                         const prevUser = getCurrentUser();
                         const prevCredit = prevUser ? Number(prevUser.credit || 0) : 0;
-                        storeData = { ...storeData, ...docSnap.data() };
+                        storeData = normalizeStorePayload(snapshot.val());
                         const nextUser = getCurrentUser();
                         if (nextUser && Number(nextUser.credit || 0) > prevCredit) {
                             showToast(`🎉 ແອັດມິນອະນຸມັດເຄດິດແລ້ວ! ຍອດໃໝ່: ${formatLAK(nextUser.credit)}`, 'success');
                         }
+                        isCloudSynced = true;
                         render();
                     }
+                }, (err) => {
+                    console.error(err);
+                    showToast('ອ່ານຂໍ້ມູນ Realtime Database ບໍ່ໄດ້: ' + err.message, 'error');
                 });
             } catch (err) {
                 console.error(err);
-                showToast('ເຊື່ອມຕໍ່ຖານຂໍ້ມູນບໍ່ສຳເລັດ: ' + err.message, 'error');
+                showToast('ເຊື່ອມຕໍ່ Realtime Database ບໍ່ສຳເລັດ: ' + err.message, 'error');
                 render();
             }
         }
 
         async function syncStateToCloud() {
-            if (isCloudSynced && storeDocRef) {
-                await setDoc(storeDocRef, storeData);
+            if (isCloudSynced && storeRef) {
+                await set(storeRef, normalizeStorePayload(storeData));
             }
         }
 
