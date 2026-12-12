@@ -61,7 +61,7 @@
         import { getDatabase, ref, set, onValue } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-database.js";
 
         const FIREBASE_CONFIG = {
-            apiKey: "AIzaSyAmrkz0hWjTeFsfN9CL-YqF2f7YuoZeedw",
+           apiKey: "AIzaSyAmrkz0hWjTeFsfN9CL-YqF2f7YuoZeedw",
             authDomain: "topup-42fdf.firebaseapp.com",
             databaseURL: "https://topup-42fdf-default-rtdb.asia-southeast1.firebasedatabase.app",
             projectId: "topup-42fdf",
@@ -69,34 +69,6 @@
             messagingSenderId: "573614357494",
             appId: "1:573614357494:web:c9947a02462682fe11e5d7",
         };
-
-        // ຖ້າຢາກຈຳກັດສະເພາະບາງອີເມວ Admin ໃຫ້ຕື່ມໃສ່ໃນ array ນີ້ ເຊັ່ນ: ['admin@example.com']
-        const ALLOWED_ADMIN_EMAILS = [];
-
-        const DEFAULT_SETTINGS = {
-            storeName: 'SipasongStore',
-            announcement: 'ຍິນດີຕ້ອນຮັບສູ່ SipasongStore!',
-            bankName: 'ທະນາຄານການຄ້າຕ່າງປະເທດລາວ (BCEL One)',
-            accountName: 'SIPASONG STORE LAOS',
-            accountNumber: '010-12-00-09876543-001',
-            qrImage: '',
-            whatsapp: 'https://wa.me/8562055558888',
-            whatsappText: '020 5555 8888',
-            facebook: 'https://facebook.com',
-            facebookText: 'SipasongStore Official',
-            line: '@sipasongstore',
-            phone: '020 5555 8888'
-        };
-
-        function createEmptyStoreData() {
-            return {
-                users: [],
-                products: [],
-                topups: [],
-                orders: [],
-                settings: { ...DEFAULT_SETTINGS }
-            };
-        }
 
         let auth = null;
         let db = null;
@@ -116,7 +88,27 @@
             isSaving: false
         };
 
-        let storeData = createEmptyStoreData();
+        let storeData = {
+            users: [],
+            products: [],
+            topups: [],
+            orders: [],
+            settings: {
+                storeName: 'SipasongStore',
+                announcement: 'ຍິນດີຕ້ອນຮັບສູ່ SipasongStore!',
+                bankName: 'ທະນາຄານການຄ້າຕ່າງປະເທດລາວ (BCEL One)',
+                accountName: 'SIPASONG STORE LAOS',
+                accountNumber: '010-12-00-09876543-001',
+                qrImage: '',
+                whatsapp: 'https://wa.me/8562055558888',
+                whatsappText: '020 5555 8888',
+                facebook: 'https://facebook.com',
+                facebookText: 'SipasongStore Official',
+                line: '@sipasongstore',
+                phone: '020 5555 8888'
+            }
+        };
+
         let dashboardChart = null;
 
         function normalizeStorePayload(raw) {
@@ -125,14 +117,8 @@
                 products: Array.isArray(raw?.products) ? raw.products : [],
                 topups: Array.isArray(raw?.topups) ? raw.topups : [],
                 orders: Array.isArray(raw?.orders) ? raw.orders : [],
-                settings: { ...DEFAULT_SETTINGS, ...(raw?.settings || {}) }
+                settings: { ...storeData.settings, ...(raw?.settings || {}) }
             };
-        }
-
-        function isAllowedAdmin(user) {
-            if (!user) return false;
-            if (!ALLOWED_ADMIN_EMAILS.length) return true;
-            return ALLOWED_ADMIN_EMAILS.map(e => e.toLowerCase()).includes((user.email || '').toLowerCase());
         }
 
         if (isConfigured) {
@@ -142,28 +128,17 @@
                 db = getDatabase(app);
                 storeRef = ref(db, 'sipasongstore/main');
 
-                onAuthStateChanged(auth, async (user) => {
+                onAuthStateChanged(auth, (user) => {
+                    state.adminUser = user;
+                    state.authChecked = true;
+
                     if (unsubscribeDb) {
                         unsubscribeDb();
                         unsubscribeDb = null;
                     }
 
-                    if (user && !isAllowedAdmin(user)) {
-                        await signOut(auth);
-                        storeData = createEmptyStoreData();
-                        state.adminUser = null;
-                        state.authChecked = true;
-                        showToast('ບັນຊີນີ້ບໍ່ມີສິດເຂົ້າໃຊ້ໜ້າແອັດມິນ', 'error');
-                        render();
-                        return;
-                    }
-
-                    state.adminUser = user || null;
-                    state.authChecked = true;
-
-                    if (state.adminUser) {
+                    if (user) {
                         unsubscribeDb = onValue(storeRef, (snapshot) => {
-                            if (!state.adminUser) return;
                             if (snapshot.exists()) {
                                 const prevPending = (storeData.topups || []).filter(t => t.status === 'pending').length;
                                 storeData = normalizeStorePayload(snapshot.val());
@@ -181,23 +156,16 @@
                             showToast('ອ່ານຂໍ້ມູນ Realtime Database ບໍ່ໄດ້: ' + err.message, 'error');
                             render();
                         });
-                    } else {
-                        storeData = createEmptyStoreData();
-                        closeModal();
                     }
                     render();
                 }, (err) => {
                     console.error(err);
-                    storeData = createEmptyStoreData();
-                    state.adminUser = null;
                     state.authChecked = true;
                     showToast('ກວດສອບການ Login ບໍ່ໄດ້: ' + err.message, 'error');
                     render();
                 });
             } catch (err) {
                 console.error(err);
-                storeData = createEmptyStoreData();
-                state.adminUser = null;
                 state.authChecked = true;
                 render();
             }
@@ -207,10 +175,7 @@
         }
 
         async function syncToCloud(successMsg = 'ບັນທຶກຂໍ້ມູນສຳເລັດ!') {
-            if (!state.adminUser || !storeRef) {
-                showToast('ກະລຸນາ Login ກ່ອນບັນທຶກຂໍ້ມູນ', 'error');
-                return;
-            }
+            if (!storeRef) return;
             try {
                 state.isSaving = true;
                 await set(storeRef, normalizeStorePayload(storeData));
@@ -260,7 +225,6 @@
         }
 
         function openModal(html) {
-            if (!state.adminUser) return;
             const backdrop = document.getElementById('modal-backdrop');
             const content = document.getElementById('modal-content');
             content.innerHTML = html;
@@ -298,23 +262,17 @@
         }
 
         async function handleAdminLogout() {
-            closeModal();
-            storeData = createEmptyStoreData();
-            state.adminUser = null;
             if (auth) await signOut(auth);
-            render();
             showToast('ອອກຈາກລະບົບແລ້ວ', 'info');
         }
 
         function switchTab(tab) {
-            if (!state.adminUser) return;
             state.activeTab = tab;
             state.mobileMenuOpen = false;
             render();
         }
 
         function toggleMobileMenu() {
-            if (!state.adminUser) return;
             state.mobileMenuOpen = !state.mobileMenuOpen;
             render();
         }
@@ -625,14 +583,14 @@
                                 <label class="text-xs font-bold text-slate-700 block mb-1">ອີເມວແອັດມິນ</label>
                                 <div class="relative">
                                     <i data-lucide="mail" class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2"></i>
-                                    <input id="login-email" type="email" required autocomplete="username" placeholder="admin@sipasongstore.com" class="w-full pl-10 pr-4 py-3 rounded-xl bg-slate-50 border border-slate-200 text-sm focus:bg-white focus:border-indigo-500 outline-none">
+                                    <input id="login-email" type="email" required placeholder="admin@sipasongstore.com" class="w-full pl-10 pr-4 py-3 rounded-xl bg-slate-50 border border-slate-200 text-sm focus:bg-white focus:border-indigo-500 outline-none">
                                 </div>
                             </div>
                             <div>
                                 <label class="text-xs font-bold text-slate-700 block mb-1">ລະຫັດຜ່ານ</label>
                                 <div class="relative">
                                     <i data-lucide="lock" class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2"></i>
-                                    <input id="login-pass" type="password" required autocomplete="current-password" placeholder="••••••••" class="w-full pl-10 pr-4 py-3 rounded-xl bg-slate-50 border border-slate-200 text-sm focus:bg-white focus:border-indigo-500 outline-none">
+                                    <input id="login-pass" type="password" required placeholder="••••••••" class="w-full pl-10 pr-4 py-3 rounded-xl bg-slate-50 border border-slate-200 text-sm focus:bg-white focus:border-indigo-500 outline-none">
                                 </div>
                             </div>
                             <button id="login-btn" type="submit" class="btn-press w-full py-3.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-extrabold text-sm shadow-lg shadow-indigo-600/25 transition">
