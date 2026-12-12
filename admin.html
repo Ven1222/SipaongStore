@@ -58,21 +58,22 @@
     <script type="module">
         import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
         import { getAuth, signInWithEmailAndPassword, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
-        import { getFirestore, doc, setDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+        import { getDatabase, ref, set, onValue } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-database.js";
 
         const FIREBASE_CONFIG = {
-            apiKey: "AIzaSyA57m0WRq_ruzbSpg-ntjaDIs2FEuLsSL4",
-            authDomain: "sipasongstore.firebaseapp.com",
-            projectId: "sipasongstore",
-            storageBucket: "sipasongstore.firebasestorage.app",
-            messagingSenderId: "1093973304619",
-            appId: "1:1093973304619:web:2567b33de55871c41f916e",
+           apiKey: "AIzaSyAmrkz0hWjTeFsfN9CL-YqF2f7YuoZeedw",
+            authDomain: "topup-42fdf.firebaseapp.com",
+            databaseURL: "https://topup-42fdf-default-rtdb.asia-southeast1.firebasedatabase.app",
+            projectId: "topup-42fdf",
+            storageBucket: "topup-42fdf.firebasestorage.app",
+            messagingSenderId: "573614357494",
+            appId: "1:573614357494:web:c9947a02462682fe11e5d7",
         };
 
         let auth = null;
         let db = null;
-        let storeDocRef = null;
-        let unsubscribeDoc = null;
+        let storeRef = null;
+        let unsubscribeDb = null;
         let isConfigured = Boolean(FIREBASE_CONFIG.apiKey && FIREBASE_CONFIG.apiKey !== "YOUR_API_KEY");
 
         let state = {
@@ -110,39 +111,49 @@
 
         let dashboardChart = null;
 
+        function normalizeStorePayload(raw) {
+            return {
+                users: Array.isArray(raw?.users) ? raw.users : [],
+                products: Array.isArray(raw?.products) ? raw.products : [],
+                topups: Array.isArray(raw?.topups) ? raw.topups : [],
+                orders: Array.isArray(raw?.orders) ? raw.orders : [],
+                settings: { ...storeData.settings, ...(raw?.settings || {}) }
+            };
+        }
+
         if (isConfigured) {
             try {
                 const app = initializeApp(FIREBASE_CONFIG);
                 auth = getAuth(app);
-                db = getFirestore(app);
-                storeDocRef = doc(db, 'sipasongstore', 'main');
+                db = getDatabase(app);
+                storeRef = ref(db, 'sipasongstore/main');
 
                 onAuthStateChanged(auth, (user) => {
                     state.adminUser = user;
                     state.authChecked = true;
 
-                    if (unsubscribeDoc) {
-                        unsubscribeDoc();
-                        unsubscribeDoc = null;
+                    if (unsubscribeDb) {
+                        unsubscribeDb();
+                        unsubscribeDb = null;
                     }
 
                     if (user) {
-                        unsubscribeDoc = onSnapshot(storeDocRef, (docSnap) => {
-                            if (docSnap.exists()) {
+                        unsubscribeDb = onValue(storeRef, (snapshot) => {
+                            if (snapshot.exists()) {
                                 const prevPending = (storeData.topups || []).filter(t => t.status === 'pending').length;
-                                storeData = { ...storeData, ...docSnap.data() };
+                                storeData = normalizeStorePayload(snapshot.val());
                                 const nextPending = (storeData.topups || []).filter(t => t.status === 'pending').length;
                                 if (nextPending > prevPending) {
                                     playAlertBeep();
                                     showToast('🔔 ມີລາຍການແຈ້ງໂອນເງິນໃໝ່ເຂົ້າມາ!', 'info');
                                 }
                             } else {
-                                setDoc(storeDocRef, storeData).catch(err => console.error(err));
+                                set(storeRef, normalizeStorePayload(storeData)).catch(err => console.error(err));
                             }
                             render();
                         }, (err) => {
                             console.error(err);
-                            showToast('ອ່ານຂໍ້ມູນ Firestore ບໍ່ໄດ້: ' + err.message, 'error');
+                            showToast('ອ່ານຂໍ້ມູນ Realtime Database ບໍ່ໄດ້: ' + err.message, 'error');
                             render();
                         });
                     }
@@ -164,10 +175,10 @@
         }
 
         async function syncToCloud(successMsg = 'ບັນທຶກຂໍ້ມູນສຳເລັດ!') {
-            if (!storeDocRef) return;
+            if (!storeRef) return;
             try {
                 state.isSaving = true;
-                await setDoc(storeDocRef, storeData);
+                await set(storeRef, normalizeStorePayload(storeData));
                 state.isSaving = false;
                 if (successMsg) showToast(successMsg, 'success');
             } catch (err) {
@@ -267,7 +278,7 @@
         }
 
         function inspectSlipModal(topupId) {
-            const t = storeData.topups.find(item => item.id === topupId);
+            const t = (storeData.topups || []).find(item => item.id === topupId);
             if (!t) return;
             openModal(`
                 <div class="p-6 space-y-4">
@@ -299,12 +310,12 @@
         }
 
         async function processTopup(topupId, decision) {
-            const item = storeData.topups.find(t => t.id === topupId);
+            const item = (storeData.topups || []).find(t => t.id === topupId);
             if (!item || item.status !== 'pending') return;
 
             if (decision === 'approved') {
                 item.status = 'approved';
-                const user = storeData.users.find(u => u.id === item.userId);
+                const user = (storeData.users || []).find(u => u.id === item.userId);
                 if (user) {
                     user.credit = Number(user.credit || 0) + Number(item.amount || 0);
                 }
@@ -320,7 +331,7 @@
         }
 
         function openProductModal(productId = null) {
-            const prod = productId ? storeData.products.find(p => p.id === productId) : null;
+            const prod = productId ? (storeData.products || []).find(p => p.id === productId) : null;
             const gradients = [
                 { label: 'Indigo - Sky (ຟ້າ-ມ່ວງ)', val: 'from-indigo-600 to-sky-500' },
                 { label: 'Rose - Red (ແດງ Netflix)', val: 'from-rose-500 to-red-600' },
@@ -397,7 +408,7 @@
             };
 
             if (productId) {
-                const idx = storeData.products.findIndex(p => p.id === productId);
+                const idx = (storeData.products || []).findIndex(p => p.id === productId);
                 if (idx !== -1) storeData.products[idx] = { ...storeData.products[idx], ...payload };
             } else {
                 storeData.products.push({
@@ -413,7 +424,7 @@
         }
 
         function openStockModal(productId) {
-            const prod = storeData.products.find(p => p.id === productId);
+            const prod = (storeData.products || []).find(p => p.id === productId);
             if (!prod) return;
             const stockList = prod.stock || [];
             openModal(`
@@ -449,7 +460,7 @@
 
         async function addBulkStock(e, productId) {
             e.preventDefault();
-            const prod = storeData.products.find(p => p.id === productId);
+            const prod = (storeData.products || []).find(p => p.id === productId);
             const raw = document.getElementById('bulk-stock-input').value;
             if (!prod || !raw.trim()) return;
             const lines = raw.split('\n').map(l => l.trim()).filter(Boolean);
@@ -463,7 +474,7 @@
         }
 
         async function removeStockItem(productId, stockId) {
-            const prod = storeData.products.find(p => p.id === productId);
+            const prod = (storeData.products || []).find(p => p.id === productId);
             if (!prod) return;
             prod.stock = (prod.stock || []).filter(s => s.id !== stockId);
             await syncToCloud('ລຶບລາຍການອອກຈາກສະຕ໊ອກແລ້ວ');
@@ -473,13 +484,13 @@
 
         async function deleteProduct(productId) {
             if (!confirm('ຢືນຢັນການລຶບສິນຄ້ານີ້ອອກຈາກໜ້າຮ້ານ?')) return;
-            storeData.products = storeData.products.filter(p => p.id !== productId);
+            storeData.products = (storeData.products || []).filter(p => p.id !== productId);
             await syncToCloud('ລຶບສິນຄ້າສຳເລັດ');
             render();
         }
 
         async function toggleAgentStatus(userId, newStatus) {
-            const u = storeData.users.find(x => x.id === userId);
+            const u = (storeData.users || []).find(x => x.id === userId);
             if (!u) return;
             u.status = newStatus;
             await syncToCloud(newStatus === 'approved' ? `⭐ ອະນຸມັດຕົວແທນ ${u.name} ແລ້ວ!` : `ປັບສະຖານະ ${u.name} ເປັນລໍຖ້າອະນຸມັດ`);
@@ -487,7 +498,7 @@
         }
 
         async function adjustUserCredit(userId) {
-            const u = storeData.users.find(x => x.id === userId);
+            const u = (storeData.users || []).find(x => x.id === userId);
             if (!u) return;
             const val = prompt(`ປັບຍອດເຄດິດໃຫ້ "${u.name}" (ປັດຈຸບັນ: ${formatLAK(u.credit)})\n*ໃສ່ຕົວເລກບວກເພື່ອເພີ່ມ ຫຼື ໃສ່ເຄື່ອງໝາຍລົບ (-) ເພື່ອຫັກ:`, '50000');
             if (val === null) return;
@@ -499,7 +510,7 @@
         }
 
         async function resetUserPin(userId) {
-            const u = storeData.users.find(x => x.id === userId);
+            const u = (storeData.users || []).find(x => x.id === userId);
             if (!u) return;
             const newPin = prompt(`ຕັ້ງລະຫັດ PIN ໃໝ່ (4-6 ໂຕ) ໃຫ້ ${u.name} (ເບີ: ${u.phone}):`, '1234');
             if (!newPin || newPin.trim().length < 4) return;
@@ -564,15 +575,8 @@
                                 <i data-lucide="shield-check" class="w-7 h-7"></i>
                             </div>
                             <h1 class="text-2xl font-extrabold text-slate-900">SipasongStore Admin</h1>
-                            <p class="text-xs text-slate-500">ລະບົບຈັດການຫຼັງບ້ານ (ເຂົ້າໃຊ້ໄດ້ທຸກອຸປະກອນແບບ Real-time)</p>
+                            <p class="text-xs text-slate-500">ລະບົບຈັດການຫຼັງບ້ານ • Firebase Realtime Database</p>
                         </div>
-
-                        ${!isConfigured ? `
-                            <div class="p-4 rounded-2xl bg-amber-50 border border-amber-300 text-xs text-amber-900 space-y-1">
-                                <div class="font-extrabold">⚠️ ຍັງບໍ່ໄດ້ໃສ່ FIREBASE_CONFIG</div>
-                                <div>ກະລຸນາເປີດໄຟລ໌ <code>admin.html</code> ແລ້ວວາງຄ່າ Firebase Config ຂອງທ່ານກ່ອນເຂົ້າສູ່ລະບົບ</div>
-                            </div>
-                        ` : ''}
 
                         <form onsubmit="handleAdminLogin(event)" class="space-y-4">
                             <div>
@@ -1073,7 +1077,7 @@
                                 </div>
                                 <div>
                                     <div class="font-extrabold text-white text-base leading-none">${storeData.settings?.storeName || 'SipasongStore'}</div>
-                                    <div class="text-[10px] text-emerald-400 font-bold mt-1">● Admin Real-time</div>
+                                    <div class="text-[10px] text-emerald-400 font-bold mt-1">● Realtime DB</div>
                                 </div>
                             </div>
 
@@ -1128,7 +1132,7 @@
                                 ຜູ້ດູແລລະບົບ: <span class="text-slate-900">${state.adminUser.email}</span>
                             </div>
                             <div class="flex items-center gap-2 text-xs font-bold text-emerald-600 bg-emerald-50 px-3 py-1.5 rounded-full border border-emerald-200">
-                                <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span> ຊິ້ງຂໍ້ມູນກັບໜ້າຮ້ານ Real-time
+                                <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span> ຊິ້ງ Realtime Database
                             </div>
                         </div>
 
