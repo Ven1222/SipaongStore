@@ -4,15 +4,11 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>SipasongStore — Executive Admin Dashboard</title>
-    <!-- Tailwind CSS -->
     <script src="https://cdn.tailwindcss.com"></script>
-    <!-- Google Fonts: Noto Sans Lao & Plus Jakarta Sans -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Lao:wght@300;400;500;600;700;800&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet">
-    <!-- Lucide Icons -->
     <script src="https://unpkg.com/lucide@latest"></script>
-    <!-- Chart.js for Analytics -->
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 
     <style>
@@ -51,25 +47,19 @@
 </head>
 <body class="min-h-screen flex flex-col bg-[#F1F5F9] text-slate-900 selection:bg-indigo-600 selection:text-white">
 
-    <!-- Toast Container -->
     <div id="toast-container" class="fixed top-4 right-4 z-50 flex flex-col gap-2.5 max-w-sm w-full pointer-events-none"></div>
 
-    <!-- Modal Backdrop -->
     <div id="modal-backdrop" class="fixed inset-0 bg-slate-950/60 backdrop-blur-xs z-40 hidden flex items-center justify-center p-4">
         <div id="modal-content" class="bg-white rounded-3xl shadow-2xl max-w-xl w-full max-h-[90vh] overflow-y-auto border border-slate-200 animate-view"></div>
     </div>
 
-    <!-- Root Container -->
     <div id="app" class="flex-1 flex flex-col"></div>
 
     <script type="module">
         import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
         import { getAuth, signInWithEmailAndPassword, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
-        import { getFirestore, doc, setDoc, getDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+        import { getFirestore, doc, setDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
 
-        // =========================================================================
-        // 1. ໃສ່ FIREBASE CONFIG ຂອງທ່ານບ່ອນນີ້ (ໃຫ້ຄືກັນກັບ index.html)
-        // =========================================================================
         const FIREBASE_CONFIG = {
             apiKey: "AIzaSyA57m0WRq_ruzbSpg-ntjaDIs2FEuLsSL4",
             authDomain: "sipasongstore.firebaseapp.com",
@@ -82,14 +72,15 @@
         let auth = null;
         let db = null;
         let storeDocRef = null;
-        let isConfigured = FIREBASE_CONFIG.apiKey && FIREBASE_CONFIG.apiKey !== "YOUR_API_KEY";
+        let unsubscribeDoc = null;
+        let isConfigured = Boolean(FIREBASE_CONFIG.apiKey && FIREBASE_CONFIG.apiKey !== "YOUR_API_KEY");
 
         let state = {
             adminUser: null,
             authChecked: false,
-            activeTab: 'dashboard', // 'dashboard' | 'topups' | 'products' | 'users' | 'orders' | 'settings'
+            activeTab: 'dashboard',
             mobileMenuOpen: false,
-            topupFilter: 'all', // 'all' | 'pending' | 'approved' | 'rejected'
+            topupFilter: 'all',
             userSearch: '',
             userRoleFilter: 'all',
             orderSearch: '',
@@ -119,9 +110,6 @@
 
         let dashboardChart = null;
 
-        // =========================================================================
-        // 2. INITIALIZE FIREBASE & REAL-TIME LISTENER
-        // =========================================================================
         if (isConfigured) {
             try {
                 const app = initializeApp(FIREBASE_CONFIG);
@@ -129,37 +117,50 @@
                 db = getFirestore(app);
                 storeDocRef = doc(db, 'sipasongstore', 'main');
 
-                onAuthStateChanged(auth, async (user) => {
+                onAuthStateChanged(auth, (user) => {
                     state.adminUser = user;
                     state.authChecked = true;
+
+                    if (unsubscribeDoc) {
+                        unsubscribeDoc();
+                        unsubscribeDoc = null;
+                    }
+
                     if (user) {
-                        const snap = await getDoc(storeDocRef);
-                        if (snap.exists()) {
-                            storeData = { ...storeData, ...snap.data() };
-                        } else {
-                            await setDoc(storeDocRef, storeData);
-                        }
-                        onSnapshot(storeDocRef, (docSnap) => {
+                        unsubscribeDoc = onSnapshot(storeDocRef, (docSnap) => {
                             if (docSnap.exists()) {
                                 const prevPending = (storeData.topups || []).filter(t => t.status === 'pending').length;
                                 storeData = { ...storeData, ...docSnap.data() };
                                 const nextPending = (storeData.topups || []).filter(t => t.status === 'pending').length;
                                 if (nextPending > prevPending) {
                                     playAlertBeep();
-                                    showToast(`🔔 ມີລາຍການແຈ້ງໂອນເງິນໃໝ່ເຂົ້າມາ!`, 'info');
+                                    showToast('🔔 ມີລາຍການແຈ້ງໂອນເງິນໃໝ່ເຂົ້າມາ!', 'info');
                                 }
-                                render();
+                            } else {
+                                setDoc(storeDocRef, storeData).catch(err => console.error(err));
                             }
+                            render();
+                        }, (err) => {
+                            console.error(err);
+                            showToast('ອ່ານຂໍ້ມູນ Firestore ບໍ່ໄດ້: ' + err.message, 'error');
+                            render();
                         });
                     }
+                    render();
+                }, (err) => {
+                    console.error(err);
+                    state.authChecked = true;
+                    showToast('ກວດສອບການ Login ບໍ່ໄດ້: ' + err.message, 'error');
                     render();
                 });
             } catch (err) {
                 console.error(err);
                 state.authChecked = true;
+                render();
             }
         } else {
             state.authChecked = true;
+            render();
         }
 
         async function syncToCloud(successMsg = 'ບັນທຶກຂໍ້ມູນສຳເລັດ!') {
@@ -175,9 +176,6 @@
             }
         }
 
-        // =========================================================================
-        // 3. UTILITIES, AUDIO NOTIFICATION & MODALS
-        // =========================================================================
         function playAlertBeep() {
             try {
                 const ctx = new (window.AudioContext || window.webkitAudioContext)();
@@ -231,9 +229,6 @@
             navigator.clipboard.writeText(text).then(() => showToast('ສຳເນົາແລ້ວ: ' + text, 'success'));
         }
 
-        // =========================================================================
-        // 4. ADMIN ACTIONS (AUTH, TOPUPS, PRODUCTS, STOCK, USERS, SETTINGS)
-        // =========================================================================
         async function handleAdminLogin(e) {
             e.preventDefault();
             if (!auth) {
@@ -249,7 +244,7 @@
                 await signInWithEmailAndPassword(auth, email, pass);
                 showToast('ຍິນດີຕ້ອນຮັບເຂົ້າສູ່ລະບົບແອັດມິນ!', 'success');
             } catch (err) {
-                showToast('ອີເມວ ຫຼື ລະຫັດຜ່ານບໍ່ຖືກຕ້ອງ', 'error');
+                showToast('ອີເມວ ຫຼື ລະຫັດຜ່ານບໍ່ຖືກຕ້ອງ: ' + err.message, 'error');
                 btn.disabled = false;
                 btn.innerHTML = 'ເຂົ້າສູ່ລະບົບແອັດມິນ';
             }
@@ -271,7 +266,6 @@
             render();
         }
 
-        // --- Top-ups ---
         function inspectSlipModal(topupId) {
             const t = storeData.topups.find(item => item.id === topupId);
             if (!t) return;
@@ -287,7 +281,7 @@
                     <div class="bg-slate-950 rounded-2xl p-3 flex justify-center">
                         <img src="${t.slipImage}" alt="Slip" class="max-h-[55vh] rounded-xl object-contain">
                     </div>
-                    <div class="bg-slate-50 p-4 rounded-2xl border border-slate-200 flex items-center justify-between">
+                    <div class="bg-slate-50 p-4 rounded-2xl border border-slate-200 flex items-center justify-between gap-2 flex-wrap">
                         <div>
                             <div class="text-xs text-slate-500">ຍອດເງິນທີ່ແຈ້ງໂອນ:</div>
                             <div class="text-xl font-extrabold text-emerald-600">${formatLAK(t.amount)}</div>
@@ -325,7 +319,6 @@
             render();
         }
 
-        // --- Products & Stock ---
         function openProductModal(productId = null) {
             const prod = productId ? storeData.products.find(p => p.id === productId) : null;
             const gradients = [
@@ -485,7 +478,6 @@
             render();
         }
 
-        // --- Users & Agents ---
         async function toggleAgentStatus(userId, newStatus) {
             const u = storeData.users.find(x => x.id === userId);
             if (!u) return;
@@ -516,7 +508,6 @@
             render();
         }
 
-        // --- Settings ---
         function handleQrUpload(input) {
             if (input.files && input.files[0]) {
                 const reader = new FileReader();
@@ -564,9 +555,6 @@
             showToast('ດາວໂຫຼດໄຟລ໌ສຳຮອງຂໍ້ມູນແລ້ວ', 'success');
         }
 
-        // =========================================================================
-        // 5. VIEWS RENDERING
-        // =========================================================================
         function renderLoginScreen() {
             return `
                 <div class="flex-1 flex items-center justify-center p-4 bg-gradient-to-br from-slate-950 via-indigo-950 to-slate-900">
@@ -621,7 +609,6 @@
 
             return `
                 <div class="space-y-6 animate-view">
-                    <!-- KPI Cards -->
                     <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
                         <div class="glass-card rounded-3xl p-5 flex items-center justify-between">
                             <div>
@@ -660,7 +647,6 @@
                         </div>
                     </div>
 
-                    <!-- Analytics & Quick Pending Actions -->
                     <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
                         <div class="lg:col-span-7 glass-card rounded-3xl p-6">
                             <div class="flex items-center justify-between mb-4">
@@ -1079,7 +1065,6 @@
 
             root.innerHTML = `
                 <div class="flex-1 flex flex-col lg:flex-row">
-                    <!-- Sidebar (Desktop) -->
                     <aside class="hidden lg:flex lg:w-64 lg:flex-col bg-slate-950 text-slate-300 p-5 justify-between shrink-0">
                         <div class="space-y-6">
                             <div class="flex items-center gap-3 px-2">
@@ -1112,9 +1097,7 @@
                         </div>
                     </aside>
 
-                    <!-- Main Content Area -->
                     <div class="flex-1 flex flex-col min-w-0">
-                        <!-- Top Mobile Header -->
                         <header class="lg:hidden bg-slate-950 text-white px-4 py-3.5 flex items-center justify-between sticky top-0 z-30">
                             <div class="font-extrabold text-base flex items-center gap-2">
                                 <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
@@ -1140,7 +1123,6 @@
                             </div>
                         ` : ''}
 
-                        <!-- Desktop Top Info Bar -->
                         <div class="hidden lg:flex items-center justify-between bg-white border-b border-slate-200 px-8 py-4">
                             <div class="text-xs font-bold text-slate-500">
                                 ຜູ້ດູແລລະບົບ: <span class="text-slate-900">${state.adminUser.email}</span>
