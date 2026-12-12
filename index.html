@@ -1,0 +1,564 @@
+<!DOCTYPE html>
+<html lang="lo">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SipasongStore — ຮ້ານເຕີມແອັບ & ຈຳໜ່າຍແອັບພຣີມ້ຽມ</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Lao:wght@300;400;500;600;700;800&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet">
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
+    <style>
+        body { font-family: 'Noto Sans Lao', 'Plus Jakarta Sans', sans-serif; background-color: #F8FAFC; color: #0F172A; }
+        .store-card { background: #FFFFFF; border: 1px solid #E2E8F0; box-shadow: 0 4px 20px -6px rgba(15, 23, 42, 0.06); transition: all 0.25s ease; }
+        .store-card:hover { transform: translateY(-4px); border-color: #A5B4FC; box-shadow: 0 18px 34px -10px rgba(79, 70, 229, 0.14); }
+        .btn-press:active { transform: scale(0.97); }
+        .no-scrollbar::-webkit-scrollbar { display: none; }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col bg-[#F8FAFC] text-slate-900">
+
+    <div id="toast-container" class="fixed top-4 right-4 z-50 flex flex-col gap-2.5 max-w-sm w-full pointer-events-none"></div>
+
+    <div id="modal-backdrop" class="fixed inset-0 bg-slate-900/45 backdrop-blur-sm z-40 hidden flex items-center justify-center p-4">
+        <div id="modal-content" class="bg-white rounded-3xl shadow-2xl max-w-lg w-full max-h-[90vh] overflow-y-auto border border-slate-200"></div>
+    </div>
+
+    <div id="app" class="flex-1 flex flex-col"></div>
+
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import { getAuth, signInAnonymously } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import { getFirestore, doc, setDoc, getDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+        // =========================================================================
+        // 1. ໃສ່ FIREBASE CONFIG ຂອງທ່ານບ່ອນນີ້ (ເອົາມາຈາກ Firebase Console)
+        // =========================================================================
+        const FIREBASE_CONFIG = {
+            apiKey: "YOUR_API_KEY",
+            authDomain: "YOUR_PROJECT_ID.firebaseapp.com",
+            projectId: "YOUR_PROJECT_ID",
+            storageBucket: "YOUR_PROJECT_ID.firebasestorage.app",
+            messagingSenderId: "YOUR_SENDER_ID",
+            appId: "YOUR_APP_ID"
+        };
+
+        const DEFAULT_QR_SVG = `data:image/svg+xml;utf8,` + encodeURIComponent(`
+            <svg xmlns="http://www.w3.org/2000/svg" width="240" height="240" viewBox="0 0 240 240">
+                <rect width="240" height="240" rx="16" fill="#FFFFFF" stroke="#E2E8F0" stroke-width="2"/>
+                <rect x="65" y="92" width="110" height="56" rx="12" fill="#4F46E5"/>
+                <text x="120" y="125" font-family="sans-serif" font-size="14" font-weight="bold" fill="#FFFFFF" text-anchor="middle">BCEL ONE QR</text>
+            </svg>
+        `);
+
+        const INITIAL_STORE_DATA = {
+            users: [
+                { id: 'u_demo1', name: 'ລູກຄ້າທົດລອງ', phone: '02099999999', pin: '1234', role: 'customer', status: 'approved', credit: 50000, createdAt: '12/12/2026' }
+            ],
+            products: [
+                {
+                    id: 'p_netflix', category: 'streaming', name: 'Netflix 4K Ultra HD',
+                    duration: '30 ວັນ (1 ຈໍສ່ວນຕົວ + PIN)', description: 'ເບິ່ງໜັງຄົມຊັດລະດັບ 4K HDR ບໍ່ມີໂຄສະນາ ຮັບປະກັນຕະຫຼອດການໃຊ້ງານ',
+                    customerPrice: 45000, agentPrice: 34000, gradient: 'from-rose-500 to-red-600', badge: '🔥 ຂາຍດີ', iconName: 'tv',
+                    stock: [{ id: 's1', code: 'netflix.sp01@gmail.com : SpPass@2026 | Profile 1 (PIN: 1122)' }]
+                },
+                {
+                    id: 'p_youtube', category: 'streaming', name: 'YouTube Premium + Music',
+                    duration: '30 ວັນ (ບັນຊີພ້ອມໃຊ້)', description: 'ເບິ່ງວິດີໂອ ແລະ ຟັງເພງປິດໜ້າຈໍໄດ້ ບໍ່ມີໂຄສະນາ',
+                    customerPrice: 30000, agentPrice: 21000, gradient: 'from-red-500 to-orange-500', badge: '⭐ ຍອດນິຍົມ', iconName: 'play-circle',
+                    stock: [{ id: 's2', code: 'yt.sipasong1@gmail.com : YtVip#2026' }]
+                },
+                {
+                    id: 'p_canva', category: 'design', name: 'Canva Pro ທີມການສຶກສາ',
+                    duration: '365 ວັນ (1 ປີເຕັມ)', description: 'ປົດລັອກ Template, Font, AI ລຶບພື້ນຫຼັງ ແລະ ອົງປະກອບ Pro ທັງໝົດ',
+                    customerPrice: 39000, agentPrice: 24000, gradient: 'from-sky-500 to-indigo-600', badge: '💎 ຄຸ້ມຄ່າ', iconName: 'palette',
+                    stock: [{ id: 's3', code: 'https://canva.com/brand/join?token=SIPASONG-PRO' }]
+                }
+            ],
+            topups: [],
+            orders: [],
+            settings: {
+                storeName: 'SipasongStore',
+                announcement: 'ຍິນດີຕ້ອນຮັບສູ່ SipasongStore! ເຕີມເຄດິດງ່າຍ ຮັບບັນຊີແອັບພຣີມ້ຽມທັນທີ 24 ຊົ່ວໂມງ',
+                bankName: 'ທະນາຄານການຄ້າຕ່າງປະເທດລາວ (BCEL One)',
+                accountName: 'SIPASONG STORE LAOS',
+                accountNumber: '010-12-00-09876543-001',
+                qrImage: DEFAULT_QR_SVG,
+                whatsapp: 'https://wa.me/8562055558888',
+                whatsappText: '020 5555 8888',
+                facebook: 'https://facebook.com',
+                facebookText: 'SipasongStore Official',
+                line: '@sipasongstore',
+                phone: '020 5555 8888'
+            }
+        };
+
+        let storeDocRef = null;
+        let isCloudSynced = false;
+        let storeData = JSON.parse(JSON.stringify(INITIAL_STORE_DATA));
+        let tempSlipDataUrl = '';
+        let state = {
+            loggedUserId: localStorage.getItem('sipasong_user_id') || '',
+            activeTab: 'shop',
+            category: 'all',
+            search: ''
+        };
+
+        async function initCloud() {
+            if (!FIREBASE_CONFIG.apiKey || FIREBASE_CONFIG.apiKey === "YOUR_API_KEY") {
+                showToast('⚠️ ກະລຸນາໃສ່ FIREBASE_CONFIG ໃນໂຄ້ດເພື່ອຊິ້ງຂໍ້ມູນຂ້າມອຸປະກອນ', 'error');
+                render();
+                return;
+            }
+            try {
+                const app = initializeApp(FIREBASE_CONFIG);
+                const auth = getAuth(app);
+                const db = getFirestore(app);
+                await signInAnonymously(auth);
+
+                storeDocRef = doc(db, 'sipasongstore', 'main');
+                const snap = await getDoc(storeDocRef);
+                if (!snap.exists()) {
+                    await setDoc(storeDocRef, storeData);
+                } else {
+                    storeData = snap.data();
+                }
+
+                isCloudSynced = true;
+                render();
+
+                onSnapshot(storeDocRef, (docSnap) => {
+                    if (docSnap.exists()) {
+                        const prevUser = getCurrentUser();
+                        const prevCredit = prevUser ? prevUser.credit : 0;
+                        storeData = docSnap.data();
+                        const nextUser = getCurrentUser();
+                        if (nextUser && nextUser.credit > prevCredit) {
+                            showToast(`🎉 ແອັດມິນອະນຸມັດເຄດິດແລ້ວ! ຍອດໃໝ່: ${formatLAK(nextUser.credit)}`, 'success');
+                        }
+                        render();
+                    }
+                });
+            } catch (err) {
+                console.error(err);
+                showToast('ເຊື່ອມຕໍ່ຖານຂໍ້ມູນບໍ່ສຳເລັດ: ' + err.message, 'error');
+            }
+        }
+
+        async function syncStateToCloud() {
+            if (isCloudSynced && storeDocRef) {
+                await setDoc(storeDocRef, storeData);
+            }
+        }
+
+        function formatLAK(val) { return Number(val || 0).toLocaleString('en-US') + ' ກີບ'; }
+        function getCurrentUser() { return storeData.users.find(u => u.id === state.loggedUserId) || null; }
+        function getNowLabel() {
+            const d = new Date(), p = n => String(n).padStart(2, '0');
+            return `${p(d.getDate())}/${p(d.getMonth() + 1)}/${d.getFullYear()} ${p(d.getHours())}:${p(d.getMinutes())}`;
+        }
+
+        function showToast(message, variant = 'success') {
+            const container = document.getElementById('toast-container');
+            const el = document.createElement('div');
+            const colors = variant === 'success' ? 'border-emerald-200 text-emerald-900' : variant === 'error' ? 'border-rose-200 text-rose-900' : 'border-indigo-200 text-indigo-950';
+            el.className = `bg-white ${colors} border pointer-events-auto flex items-center gap-3 px-4 py-3.5 rounded-2xl shadow-xl`;
+            el.innerHTML = `<span class="text-xs sm:text-sm font-bold">${message}</span>`;
+            container.appendChild(el);
+            setTimeout(() => el.remove(), 3500);
+        }
+
+        function openModal(html) {
+            document.getElementById('modal-content').innerHTML = html;
+            document.getElementById('modal-backdrop').classList.remove('hidden');
+            lucide.createIcons();
+        }
+        function closeModal() { document.getElementById('modal-backdrop').classList.add('hidden'); }
+
+        function copyToClipboard(text) {
+            navigator.clipboard.writeText(text).then(() => showToast('ສຳເນົາແລ້ວ: ' + text, 'success'));
+        }
+
+        // ລະບົບ Login & ສະໝັກສະມາຊິກ (ໃຊ້ໄດ້ທຸກອຸປະກອນດ້ວຍ ເບີໂທ + PIN 4 ໂຕ)
+        function openAuthModal(defaultTab = 'login') {
+            openModal(`
+                <div class="p-6 sm:p-7 space-y-5">
+                    <div class="flex items-center justify-between pb-3 border-b border-slate-100">
+                        <h3 class="text-lg font-extrabold text-slate-900">ເຂົ້າສູ່ລະບົບ / ສະໝັກສະມາຊິກ</h3>
+                        <button onclick="closeModal()" class="p-1.5 rounded-xl text-slate-400 hover:bg-slate-100"><i data-lucide="x" class="w-5 h-5"></i></button>
+                    </div>
+
+                    <form onsubmit="handleLogin(event)" class="space-y-3 bg-slate-50 p-4 rounded-2xl border border-slate-200">
+                        <div class="text-xs font-extrabold text-indigo-700">🔑 ເຂົ້າສູ່ລະບົບ (ສຳລັບຜູ້ມີບັນຊີແລ້ວ)</div>
+                        <input id="login-phone" type="text" required placeholder="ເບີໂທ (ເຊັ່ນ: 02099999999)" class="w-full px-3.5 py-2.5 rounded-xl bg-white border border-slate-200 text-sm outline-none">
+                        <input id="login-pin" type="password" required maxlength="6" placeholder="ລະຫັດ PIN 4-6 ໂຕ" class="w-full px-3.5 py-2.5 rounded-xl bg-white border border-slate-200 text-sm outline-none">
+                        <button type="submit" class="w-full py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-sm font-bold">ເຂົ້າສູ່ລະບົບ</button>
+                    </form>
+
+                    <form onsubmit="handleRegister(event)" class="space-y-3 pt-2 border-t border-slate-100">
+                        <div class="text-xs font-extrabold text-slate-800">✨ ສະໝັກສະມາຊິກໃໝ່</div>
+                        <div class="grid grid-cols-2 gap-2">
+                            <label class="cursor-pointer">
+                                <input type="radio" name="reg-role" value="customer" checked class="peer sr-only">
+                                <div class="p-2.5 rounded-xl border border-slate-200 bg-slate-50 peer-checked:bg-indigo-50 peer-checked:border-indigo-500 text-center text-xs font-bold">👤 ລູກຄ້າທົ່ວໄປ</div>
+                            </label>
+                            <label class="cursor-pointer">
+                                <input type="radio" name="reg-role" value="agent" class="peer sr-only">
+                                <div class="p-2.5 rounded-xl border border-slate-200 bg-slate-50 peer-checked:bg-amber-50 peer-checked:border-amber-500 text-center text-xs font-bold">⭐ ສະໝັກຕົວແທນ</div>
+                            </label>
+                        </div>
+                        <input id="reg-name" type="text" required placeholder="ຊື່ ແລະ ນາມສະກຸນ / ຊື່ຮ້ານ" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-sm outline-none">
+                        <input id="reg-phone" type="text" required placeholder="ເບີໂທ (ໃຊ້ເຂົ້າສູ່ລະບົບ)" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-sm outline-none">
+                        <input id="reg-pin" type="password" required maxlength="6" placeholder="ຕັ້ງລະຫັດ PIN 4-6 ໂຕ" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-sm outline-none">
+                        <button type="submit" class="w-full py-3 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-bold">ຢືນຢັນສະໝັກບັນຊີ</button>
+                    </form>
+                </div>
+            `);
+        }
+
+        function handleLogin(e) {
+            e.preventDefault();
+            const phone = document.getElementById('login-phone').value.trim().replace(/\s+/g, '');
+            const pin = document.getElementById('login-pin').value.trim();
+            const found = storeData.users.find(u => u.phone.replace(/\s+/g, '') === phone && u.pin === pin);
+            if (!found) {
+                showToast('ເບີໂທ ຫຼື ລະຫັດ PIN ບໍ່ຖືກຕ້ອງ', 'error');
+                return;
+            }
+            state.loggedUserId = found.id;
+            localStorage.setItem('sipasong_user_id', found.id);
+            closeModal();
+            showToast(`ຍິນດີຕ້ອນຮັບ ${found.name}`, 'success');
+            render();
+        }
+
+        async function handleRegister(e) {
+            e.preventDefault();
+            const name = document.getElementById('reg-name').value.trim();
+            const phone = document.getElementById('reg-phone').value.trim().replace(/\s+/g, '');
+            const pin = document.getElementById('reg-pin').value.trim();
+            const role = document.querySelector('input[name="reg-role"]:checked').value;
+
+            if (storeData.users.some(u => u.phone.replace(/\s+/g, '') === phone)) {
+                showToast('ເບີໂທນີ້ຖືກສະໝັກແລ້ວ ກະລຸນາເຂົ້າສູ່ລະບົບ', 'error');
+                return;
+            }
+
+            const newUser = {
+                id: 'u_' + Date.now(),
+                name, phone, pin, role,
+                status: role === 'agent' ? 'pending' : 'approved',
+                credit: 0,
+                createdAt: getNowLabel()
+            };
+            storeData.users.unshift(newUser);
+            state.loggedUserId = newUser.id;
+            localStorage.setItem('sipasong_user_id', newUser.id);
+            await syncStateToCloud();
+            closeModal();
+            showToast(role === 'agent' ? 'ສະໝັກຕົວແທນສຳເລັດ! ລໍຖ້າແອັດມິນອະນຸມັດ' : 'ສະໝັກບັນຊີສຳເລັດ!', 'success');
+            render();
+        }
+
+        function logoutUser() {
+            state.loggedUserId = '';
+            localStorage.removeItem('sipasong_user_id');
+            showToast('ອອກຈາກລະບົບແລ້ວ', 'info');
+            render();
+        }
+
+        function openPurchaseModal(productId) {
+            const user = getCurrentUser();
+            if (!user) { openAuthModal(); return; }
+            const product = storeData.products.find(p => p.id === productId);
+            if (!product) return;
+            if (user.role === 'agent' && user.status !== 'approved') {
+                showToast('ບັນຊີຕົວແທນຂອງທ່ານຍັງລໍຖ້າແອັດມິນອະນຸມັດ', 'error');
+                return;
+            }
+            if (!product.stock || product.stock.length === 0) {
+                showToast('ສິນຄ້າໝົດສະຕ໊ອກຊົ່ວຄາວ', 'error');
+                return;
+            }
+
+            const isAgent = user.role === 'agent' && user.status === 'approved';
+            const price = isAgent ? product.agentPrice : product.customerPrice;
+
+            if (user.credit < price) {
+                openModal(`
+                    <div class="p-6 text-center space-y-4">
+                        <h3 class="text-lg font-extrabold text-slate-900">ຍອດເຄດິດບໍ່ພຽງພໍ</h3>
+                        <p class="text-sm text-slate-600">ລາຄາ: <b>${formatLAK(price)}</b> | ເຄດິດຂອງທ່ານ: <b class="text-rose-600">${formatLAK(user.credit)}</b></p>
+                        <div class="flex gap-3">
+                            <button onclick="closeModal()" class="flex-1 py-2.5 rounded-xl bg-slate-100 text-sm font-bold">ປິດ</button>
+                            <button onclick="closeModal(); switchTab('topup');" class="flex-1 py-2.5 rounded-xl bg-indigo-600 text-white text-sm font-bold">ໄປເຕີມເຄດິດ</button>
+                        </div>
+                    </div>
+                `);
+                return;
+            }
+
+            openModal(`
+                <div class="p-6 space-y-5">
+                    <h3 class="text-lg font-extrabold text-slate-900">ຢືນຢັນການສັ່ງຊື້: ${product.name}</h3>
+                    <div class="bg-slate-50 p-4 rounded-2xl border border-slate-200 space-y-2 text-sm">
+                        <div class="flex justify-between"><span>ເຄດິດປັດຈຸບັນ:</span><b>${formatLAK(user.credit)}</b></div>
+                        <div class="flex justify-between"><span>ຍອດຫັກເຄດິດ:</span><b class="text-rose-600">- ${formatLAK(price)}</b></div>
+                        <div class="pt-2 border-t flex justify-between text-base"><span>ຄົງເຫຼືອ:</span><b class="text-emerald-600">${formatLAK(user.credit - price)}</b></div>
+                    </div>
+                    <div class="flex gap-3">
+                        <button onclick="closeModal()" class="flex-1 py-3 rounded-xl bg-slate-100 text-sm font-bold">ຍົກເລີກ</button>
+                        <button onclick="completePurchase('${product.id}')" class="flex-1 py-3 rounded-xl bg-emerald-600 text-white text-sm font-bold">ຊຳລະເງິນທັນທີ</button>
+                    </div>
+                </div>
+            `);
+        }
+
+        async function completePurchase(productId) {
+            const user = getCurrentUser();
+            const product = storeData.products.find(p => p.id === productId);
+            if (!user || !product || !product.stock.length) return;
+            const isAgent = user.role === 'agent' && user.status === 'approved';
+            const price = isAgent ? product.agentPrice : product.customerPrice;
+            if (user.credit < price) return;
+
+            user.credit -= price;
+            const delivered = product.stock.shift();
+            const order = {
+                id: 'ORD-' + Math.floor(1000 + Math.random() * 9000),
+                userId: user.id, userName: user.name,
+                productId: product.id, productName: `${product.name} (${product.duration})`,
+                pricePaid: price, deliveredCode: delivered.code, createdAt: getNowLabel()
+            };
+            storeData.orders.unshift(order);
+            await syncStateToCloud();
+
+            if (typeof confetti === 'function') confetti({ particleCount: 70, spread: 65, origin: { y: 0.6 } });
+            openModal(`
+                <div class="p-6 text-center space-y-4">
+                    <h3 class="text-xl font-extrabold text-emerald-600">🎉 ສັ່ງຊື້ສຳເລັດແລ້ວ!</h3>
+                    <div class="bg-slate-900 text-emerald-300 p-4 rounded-2xl text-left font-mono text-xs break-all select-all">${order.deliveredCode}</div>
+                    <div class="flex gap-3">
+                        <button onclick="copyToClipboard('${order.deliveredCode.replace(/'/g, "\\'")}')" class="flex-1 py-2.5 rounded-xl bg-slate-100 text-xs font-bold">ສຳເນົາຂໍ້ມູນ</button>
+                        <button onclick="closeModal(); switchTab('orders');" class="flex-1 py-2.5 rounded-xl bg-indigo-600 text-white text-xs font-bold">ເບິ່ງປະຫວັດ</button>
+                    </div>
+                </div>
+            `);
+            render();
+        }
+
+        function previewSlipFile(input) {
+            if (input.files && input.files[0]) {
+                const reader = new FileReader();
+                reader.onload = (ev) => {
+                    tempSlipDataUrl = ev.target.result;
+                    document.getElementById('slip-preview').src = tempSlipDataUrl;
+                    document.getElementById('slip-preview').classList.remove('hidden');
+                    document.getElementById('slip-placeholder').classList.add('hidden');
+                };
+                reader.readAsDataURL(input.files[0]);
+            }
+        }
+
+        async function submitTopupRequest(e) {
+            e.preventDefault();
+            const user = getCurrentUser();
+            if (!user) { openAuthModal(); return; }
+            const amount = Number(document.getElementById('topup-amount').value);
+            const note = document.getElementById('topup-note').value.trim();
+            if (!amount || amount < 5000 || !tempSlipDataUrl) {
+                showToast('ກະລຸນາປ້ອນຈຳນວນເງິນ ແລະ ແນບຮູບສະລິບ', 'error');
+                return;
+            }
+            storeData.topups.unshift({
+                id: 'TOP-' + Math.floor(1000 + Math.random() * 9000),
+                userId: user.id, userName: user.name, amount,
+                slipImage: tempSlipDataUrl, note: note || 'ໂອນເຕີມເຄດິດ',
+                status: 'pending', createdAt: getNowLabel()
+            });
+            tempSlipDataUrl = '';
+            await syncStateToCloud();
+            showToast('ສົ່ງແຈ້ງເຕີມເຄດິດແລ້ວ! ລໍຖ້າແອັດມິນອະນຸມັດ', 'success');
+            render();
+        }
+
+        function switchTab(t) { state.activeTab = t; render(); }
+        function selectCategory(c) { state.category = c; render(); }
+        function updateSearch(v) { state.search = v; render(); }
+
+        function renderHeader(user) {
+            const navItems = [
+                { id: 'shop', label: 'ເລືອກຊື້ແອັບ', icon: 'sparkles' },
+                { id: 'topup', label: 'ເຕີມເຄດິດ', icon: 'qr-code' },
+                { id: 'orders', label: 'ປະຫວັດສັ່ງຊື້', icon: 'key-round' },
+                { id: 'contact', label: 'ຕິດຕໍ່ແອັດມິນ', icon: 'headphones' }
+            ];
+            return `
+                <header class="bg-white sticky top-0 z-30 border-b border-slate-200 shadow-xs">
+                    <div class="max-w-7xl mx-auto px-4 sm:px-6 flex items-center justify-between h-16 gap-3">
+                        <div onclick="switchTab('shop')" class="flex items-center gap-2.5 cursor-pointer">
+                            <div class="w-9 h-9 rounded-xl bg-indigo-600 flex items-center justify-center text-white"><i data-lucide="zap" class="w-5 h-5"></i></div>
+                            <div>
+                                <div class="font-extrabold text-lg leading-none">${storeData.settings.storeName}</div>
+                                <div class="text-[10px] text-emerald-600 font-bold mt-1">${isCloudSynced ? '● ອອນລາຍ Real-time' : '○ ໂໝດທົດລອງ'}</div>
+                            </div>
+                        </div>
+
+                        <nav class="hidden lg:flex items-center gap-1.5">
+                            ${navItems.map(i => `<button onclick="switchTab('${i.id}')" class="px-4 py-2 rounded-xl text-sm font-bold ${state.activeTab === i.id ? 'bg-indigo-600 text-white' : 'text-slate-600 hover:bg-slate-100'}">${i.label}</button>`).join('')}
+                        </nav>
+
+                        <div class="flex items-center gap-2">
+                            ${user ? `
+                                <div onclick="switchTab('topup')" class="cursor-pointer bg-emerald-50 border border-emerald-200 px-3 py-1.5 rounded-xl text-right">
+                                    <div class="text-[9px] font-bold text-emerald-700">ເຄດິດ</div>
+                                    <div class="text-xs font-extrabold text-emerald-700">${formatLAK(user.credit)}</div>
+                                </div>
+                                <button onclick="logoutUser()" class="bg-slate-900 text-white px-3 py-2 rounded-xl text-xs font-bold flex items-center gap-1.5">
+                                    <span>${user.name}</span> <i data-lucide="log-out" class="w-3.5 h-3.5"></i>
+                                </button>
+                            ` : `
+                                <button onclick="openAuthModal()" class="bg-indigo-600 hover:bg-indigo-700 text-white px-4 py-2 rounded-xl text-xs sm:text-sm font-bold">
+                                    ເຂົ້າສູ່ລະບົບ / ສະໝັກ
+                                </button>
+                            `}
+                        </div>
+                    </div>
+                    <div class="flex lg:hidden gap-1.5 overflow-x-auto px-4 pb-2.5 no-scrollbar">
+                        ${navItems.map(i => `<button onclick="switchTab('${i.id}')" class="px-3 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap ${state.activeTab === i.id ? 'bg-indigo-600 text-white' : 'bg-slate-100 text-slate-600'}">${i.label}</button>`).join('')}
+                    </div>
+                </header>
+            `;
+        }
+
+        function renderShopView(user) {
+            const isApprovedAgent = user && user.role === 'agent' && user.status === 'approved';
+            const products = storeData.products.filter(p => (state.category === 'all' || p.category === state.category) && (!state.search || p.name.toLowerCase().includes(state.search.toLowerCase())));
+            return `
+                <div class="space-y-6">
+                    <div class="bg-white rounded-3xl border border-slate-200 p-6 shadow-xs flex flex-col md:flex-row md:items-center justify-between gap-4">
+                        <h1 class="text-lg sm:text-2xl font-extrabold text-slate-900">${storeData.settings.announcement}</h1>
+                        <button onclick="switchTab('topup')" class="px-5 py-3 rounded-2xl bg-indigo-600 text-white font-bold text-sm shrink-0">+ ເຕີມເຄດິດ</button>
+                    </div>
+
+                    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
+                        ${products.map(prod => {
+                            const stockCount = prod.stock ? prod.stock.length : 0;
+                            const price = isApprovedAgent ? prod.agentPrice : prod.customerPrice;
+                            return `
+                                <div class="store-card rounded-3xl overflow-hidden flex flex-col justify-between">
+                                    <div>
+                                        <div class="bg-gradient-to-br ${prod.gradient || 'from-indigo-600 to-sky-500'} p-5 text-white">
+                                            <h3 class="font-extrabold text-lg">${prod.name}</h3>
+                                            <span class="text-xs text-white/85">${prod.duration}</span>
+                                        </div>
+                                        <div class="p-5 space-y-2">
+                                            <div class="flex justify-between text-xs font-bold">
+                                                <span class="text-indigo-600">${prod.badge || ''}</span>
+                                                <span class="${stockCount > 0 ? 'text-emerald-600' : 'text-rose-500'}">${stockCount > 0 ? `ພ້ອມສົ່ງ (${stockCount})` : 'ໝົດສະຕ໊ອກ'}</span>
+                                            </div>
+                                            <p class="text-xs text-slate-600">${prod.description}</p>
+                                        </div>
+                                    </div>
+                                    <div class="p-5 pt-0 space-y-3">
+                                        <div class="pt-3 border-t flex justify-between items-end">
+                                            <div>
+                                                <div class="text-[11px] text-slate-400">${isApprovedAgent ? 'ລາຄາຕົວແທນ' : 'ລາຄາລູກຄ້າ'}</div>
+                                                <div class="text-xl font-extrabold">${formatLAK(price)}</div>
+                                            </div>
+                                            <div class="text-[10px] font-bold text-amber-700 bg-amber-50 px-2 py-1 rounded">ຕົວແທນ: ${Number(prod.agentPrice).toLocaleString()}</div>
+                                        </div>
+                                        <button onclick="openPurchaseModal('${prod.id}')" ${stockCount === 0 ? 'disabled' : ''} class="w-full py-3 rounded-xl font-bold text-sm ${stockCount === 0 ? 'bg-slate-100 text-slate-400' : 'bg-indigo-600 hover:bg-indigo-700 text-white'}">
+                                            ${stockCount === 0 ? 'ສິນຄ້າໝົດ' : 'ສັ່ງຊື້ດ້ວຍເຄດິດ'}
+                                        </button>
+                                    </div>
+                                </div>
+                            `;
+                        }).join('')}
+                    </div>
+                </div>
+            `;
+        }
+
+        function renderTopupView(user) {
+            if (!user) return `<div class="bg-white rounded-3xl p-10 text-center space-y-3"><h2 class="font-extrabold text-lg">ກະລຸນາເຂົ້າສູ່ລະບົບກ່ອນເຕີມເຄດິດ</h2><button onclick="openAuthModal()" class="px-5 py-2.5 rounded-xl bg-indigo-600 text-white font-bold text-sm">ເຂົ້າສູ່ລະບົບ</button></div>`;
+            const history = storeData.topups.filter(t => t.userId === user.id);
+            return `
+                <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+                    <div class="lg:col-span-5 bg-white rounded-3xl border border-slate-200 p-6 text-center space-y-4">
+                        <span class="px-3 py-1 rounded-full bg-indigo-50 text-indigo-700 text-xs font-extrabold">ສະແກນ QR Code ເພື່ອໂອນເງິນ</span>
+                        <img src="${storeData.settings.qrImage}" class="w-52 h-52 mx-auto object-contain rounded-xl border p-2">
+                        <div class="bg-slate-50 p-4 rounded-2xl text-sm space-y-1">
+                            <div class="font-extrabold">${storeData.settings.bankName}</div>
+                            <div>ຊື່ບັນຊີ: <b>${storeData.settings.accountName}</b></div>
+                            <div class="font-mono font-bold text-indigo-700">${storeData.settings.accountNumber}</div>
+                        </div>
+                    </div>
+                    <div class="lg:col-span-7 bg-white rounded-3xl border border-slate-200 p-6 space-y-4">
+                        <h2 class="text-lg font-extrabold">ແຈ້ງໂອນເງິນ & ແນບສະລິບ</h2>
+                        <form onsubmit="submitTopupRequest(event)" class="space-y-4">
+                            <input id="topup-amount" type="number" step="1000" min="5000" required placeholder="ຈຳນວນເງິນ (ກີບ)" class="w-full px-4 py-3 rounded-2xl bg-slate-50 border text-lg font-extrabold">
+                            <label class="cursor-pointer block border-2 border-dashed border-slate-300 rounded-2xl p-4 text-center bg-slate-50">
+                                <input type="file" accept="image/*" onchange="previewSlipFile(this)" class="hidden">
+                                <div id="slip-placeholder" class="py-4 text-sm font-bold text-slate-600">ກົດເພື່ອເລືອກຮູບສະລິບ</div>
+                                <img id="slip-preview" class="hidden max-h-48 mx-auto rounded-xl">
+                            </label>
+                            <input id="topup-note" type="text" placeholder="ໝາຍເຫດ (ຖ້າມີ)" class="w-full px-4 py-2.5 rounded-xl bg-slate-50 border text-sm">
+                            <button type="submit" class="w-full py-3.5 rounded-2xl bg-indigo-600 text-white font-extrabold text-sm">ສົ່ງແຈ້ງເຕີມເຄດິດ</button>
+                        </form>
+                        <div class="pt-4 border-t">
+                            <h3 class="font-bold text-sm mb-2">ປະຫວັດການເຕີມເງິນ</h3>
+                            ${history.map(t => `<div class="flex justify-between text-xs py-2 border-b"><span>${t.createdAt} - <b>${formatLAK(t.amount)}</b></span><span>${t.status === 'approved' ? '✅ ອະນຸມັດແລ້ວ' : t.status === 'rejected' ? '❌ ປະຕິເສດ' : '⏳ ລໍຖ້າອະນຸມັດ'}</span></div>`).join('')}
+                        </div>
+                    </div>
+                </div>
+            `;
+        }
+
+        function renderOrdersView(user) {
+            if (!user) return `<div class="bg-white rounded-3xl p-10 text-center"><button onclick="openAuthModal()" class="px-5 py-2.5 rounded-xl bg-indigo-600 text-white font-bold text-sm">ເຂົ້າສູ່ລະບົບເພື່ອເບິ່ງປະຫວັດ</button></div>`;
+            const orders = storeData.orders.filter(o => o.userId === user.id);
+            return `
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    ${orders.length === 0 ? '<div class="col-span-2 bg-white p-8 rounded-2xl text-center text-slate-400">ຍັງບໍ່ມີລາຍການສັ່ງຊື້</div>' : orders.map(o => `
+                        <div class="bg-white rounded-2xl border p-5 space-y-3">
+                            <div class="flex justify-between">
+                                <div><span class="text-xs font-mono text-indigo-600 font-bold">#${o.id}</span><h3 class="font-extrabold">${o.productName}</h3></div>
+                                <div class="font-extrabold text-emerald-600">${formatLAK(o.pricePaid)}</div>
+                            </div>
+                            <div class="bg-slate-900 text-emerald-300 p-3 rounded-xl font-mono text-xs flex justify-between items-center gap-2">
+                                <span class="break-all select-all">${o.deliveredCode}</span>
+                                <button onclick="copyToClipboard('${o.deliveredCode.replace(/'/g, "\\'")}')" class="px-2.5 py-1 bg-white/15 rounded text-white font-sans shrink-0">ສຳເນົາ</button>
+                            </div>
+                        </div>
+                    `).join('')}
+                </div>
+            `;
+        }
+
+        function renderContactView() {
+            const s = storeData.settings;
+            return `
+                <div class="max-w-2xl mx-auto grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <a href="${s.whatsapp}" target="_blank" class="store-card p-5 rounded-2xl block"><div class="text-xs text-slate-400">WhatsApp</div><div class="font-extrabold text-base">${s.whatsappText}</div></a>
+                    <a href="${s.facebook}" target="_blank" class="store-card p-5 rounded-2xl block"><div class="text-xs text-slate-400">Facebook</div><div class="font-extrabold text-base">${s.facebookText}</div></a>
+                    <div onclick="copyToClipboard('${s.line}')" class="cursor-pointer store-card p-5 rounded-2xl"><div class="text-xs text-slate-400">Line</div><div class="font-extrabold text-base">${s.line}</div></div>
+                    <div onclick="copyToClipboard('${s.phone}')" class="cursor-pointer store-card p-5 rounded-2xl"><div class="text-xs text-slate-400">ເບີໂທ</div><div class="font-extrabold text-base">${s.phone}</div></div>
+                </div>
+            `;
+        }
+
+        function render() {
+            const user = getCurrentUser();
+            let view = state.activeTab === 'topup' ? renderTopupView(user) : state.activeTab === 'orders' ? renderOrdersView(user) : state.activeTab === 'contact' ? renderContactView() : renderShopView(user);
+            document.getElementById('app').innerHTML = `${renderHeader(user)}<main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 py-6">${view}</main>`;
+            lucide.createIcons();
+        }
+
+        Object.assign(window, { switchTab, selectCategory, updateSearch, openAuthModal, handleLogin, handleRegister, logoutUser, openPurchaseModal, completePurchase, previewSlipFile, submitTopupRequest, closeModal, copyToClipboard });
+        window.addEventListener('DOMContentLoaded', () => { render(); initCloud(); });
+    </script>
+</body>
+</html>
