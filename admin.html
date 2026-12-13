@@ -180,6 +180,8 @@ const FIREBASE_CONFIG = {
 };
 
 let auth = null, db = null, storeRef = null, unsubscribeDb = null;
+const ADMIN_UID = 'mfv4C1fITHgPIboJciQsRJolzr72';
+let authNotice = '';
 const root = document.getElementById('root');
 
 /* ---------- helpers ---------- */
@@ -250,9 +252,25 @@ try {
   auth = getAuth(app); db = getDatabase(app); storeRef = ref(db, 'sipasongstore/main');
   onAuthStateChanged(auth, async (user) => {
     if (user) {
-      let ok = false;
-      try { ok = (await get(ref(db, 'admins/' + user.uid))).val() === true; } catch (e) {}
-      if (!ok) { await signOut(auth); showToast('ບັນຊີນີ້ບໍ່ມີສິດແອັດມິນ', 'error'); user = null; }
+      authNotice = '';
+      let adminValue = null;
+      try {
+        if (user.uid !== ADMIN_UID) {
+          authNotice = `ບັນຊີນີ້ບໍ່ແມ່ນ Admin UID ທີ່ກຳນົດ. UID ທີ່ Login: ${user.uid}`;
+        } else {
+          adminValue = (await get(ref(db, 'admins/' + user.uid))).val();
+          if (adminValue !== true) {
+            authNotice = `ບໍ່ພົບສິດ Admin ສຳລັບ UID: ${user.uid}. ກວດເບິ່ງ Realtime Database > admins > ${user.uid} ໃຫ້ມີຄ່າ true.`;
+          }
+        }
+      } catch (e) {
+        console.error('Admin permission check failed:', e);
+        authNotice = `ກວດສິດ Admin ບໍ່ສຳເລັດ (${e.code || e.message}). ກວດ Database Rules ແລະ Firebase project/database URL.`;
+      }
+      if (authNotice) {
+        try { await signOut(auth); } catch (signOutError) { console.error(signOutError); }
+        user = null;
+      }
     }
     state.adminUser = user; state.authChecked = true;
     if (unsubscribeDb) { unsubscribeDb(); unsubscribeDb = null; }
@@ -273,9 +291,36 @@ try {
 
 async function handleAdminLogin(e) {
   e.preventDefault();
-  const btn = document.getElementById('login-btn'); btn.disabled = true; btn.textContent = 'ກຳລັງກວດສອບ...';
-  try { await signInWithEmailAndPassword(auth, document.getElementById('login-email').value.trim(), document.getElementById('login-pass').value); }
-  catch (err) { showToast('ອີເມວ ຫຼື ລະຫັດຜ່ານບໍ່ຖືກຕ້ອງ', 'error'); btn.disabled = false; btn.textContent = 'ເຂົ້າສູ່ລະບົບແອັດມິນ'; }
+  const btn = document.getElementById('login-btn');
+  const email = document.getElementById('login-email').value.trim();
+  const password = document.getElementById('login-pass').value;
+  if (!auth) { showToast('Firebase ຍັງບໍ່ພ້ອມ. ລອງ Refresh ໜ້ານີ້.', 'error'); return; }
+  btn.disabled = true; btn.textContent = 'ກຳລັງກວດສອບ...';
+  authNotice = '';
+  try {
+    localStorage.setItem('sp_admin_email', email);
+    await signInWithEmailAndPassword(auth, email, password);
+  } catch (err) {
+    console.error('Admin login failed:', err);
+    const messages = {
+      'auth/invalid-email': 'ຮູບແບບອີເມວບໍ່ຖືກຕ້ອງ',
+      'auth/user-not-found': 'ບໍ່ພົບອີເມວນີ້ໃນ Firebase Authentication',
+      'auth/wrong-password': 'ລະຫັດຜ່ານບໍ່ຖືກຕ້ອງ',
+      'auth/invalid-credential': 'ອີເມວ ຫຼື ລະຫັດຜ່ານບໍ່ຖືກຕ້ອງ',
+      'auth/too-many-requests': 'ລອງ Login ຫຼາຍຄັ້ງເກີນໄປ. ລໍຖ້າແລ້ວລອງໃໝ່',
+      'auth/network-request-failed': 'ອິນເຕີເນັດຂັດຂ້ອງ. ກວດກາເຄືອຂ່າຍ'
+    };
+    authNotice = messages[err.code] || `Login ບໍ່ສຳເລັດ: ${err.code || err.message}`;
+    showToast(authNotice, 'error');
+    btn.disabled = false; btn.textContent = 'ເຂົ້າສູ່ລະບົບແອັດມິນ';
+  }
+}
+function toggleLoginPassword() {
+  const input = document.getElementById('login-pass');
+  const button = document.getElementById('toggle-login-pass');
+  if (!input || !button) return;
+  input.type = input.type === 'password' ? 'text' : 'password';
+  button.textContent = input.type === 'password' ? 'ສະແດງ' : 'ເຊື່ອງ';
 }
 async function handleAdminLogout() { if (auth) await signOut(auth); showToast('ອອກຈາກລະບົບແລ້ວ', 'info'); }
 
@@ -506,9 +551,12 @@ function renderSettings() {
   <button type="submit" class="cb-btn cb-btn-ink w-full" style="height:46px">💾 ບັນທຶກທັງໝົດ</button></form></div>`;
 }
 function renderLogin() {
+  let savedEmail = '';
+  try { savedEmail = localStorage.getItem('sp_admin_email') || ''; } catch (e) {}
   return `<div class="flex flex-1 items-center justify-center p-4"><div class="cb-pane cb-in w-full max-w-md p-8 grid gap-6" style="background:var(--cb-glass-3)">
     <div class="text-center grid gap-2 justify-items-center"><span class="grid h-14 w-14 place-items-center rounded-2xl" style="background:var(--cb-pill);color:var(--cb-on-pill)"><i data-lucide="shield-check" class="w-7 h-7"></i></span><h1 class="text-2xl font-extrabold tracking-tight">SipasongStore Admin</h1><p class="text-xs cb-faint">ສະເພາະຜູ້ດູແລລະບົບ</p></div>
-    <form onsubmit="handleAdminLogin(event)" class="grid gap-3.5"><input id="login-email" type="email" required placeholder="ອີເມວແອັດມິນ" autocomplete="username" class="cb-input"><input id="login-pass" type="password" required placeholder="ລະຫັດຜ່ານ" autocomplete="current-password" class="cb-input"><button id="login-btn" type="submit" class="cb-btn cb-btn-ink w-full" style="height:46px">ເຂົ້າສູ່ລະບົບແອັດມິນ</button></form>
+    ${authNotice ? `<div class="rounded-xl p-3 text-xs leading-6" style="background:var(--cb-down-soft);color:var(--cb-down);overflow-wrap:anywhere">${esc(authNotice)}</div>` : ''}
+    <form onsubmit="handleAdminLogin(event)" class="grid gap-3.5"><label class="grid gap-1.5 text-xs font-bold cb-muted">ອີເມວແອັດມິນ<input id="login-email" type="email" required value="${esc(savedEmail)}" placeholder="ອີເມວແອັດມິນ" autocomplete="username" class="cb-input"></label><label class="grid gap-1.5 text-xs font-bold cb-muted">ລະຫັດຜ່ານ<span class="flex gap-2"><input id="login-pass" type="password" required placeholder="ລະຫັດຜ່ານ" autocomplete="current-password" class="cb-input"><button id="toggle-login-pass" type="button" onclick="toggleLoginPassword()" class="cb-btn" style="height:40px">ສະແດງ</button></span></label><button id="login-btn" type="submit" class="cb-btn cb-btn-ink w-full" style="height:46px">ເຂົ້າສູ່ລະບົບແອັດມິນ</button></form>
     <a href="index.html" class="text-center text-xs font-bold cb-faint hover:underline">← ກັບໄປໜ້າຮ້ານລູກຄ້າ</a></div></div>`;
 }
 
@@ -547,7 +595,7 @@ function render() {
   runCounts();
 }
 
-Object.assign(window, { handleAdminLogin, handleAdminLogout, switchTab, setState, setSearch, setTheme, setPalette, inspectSlipModal, processTopup, openProductModal, saveProduct, openStockModal, addBulkStock, removeStockItem, deleteProduct, toggleAgentStatus, adjustUserCredit, resetUserPin, handleQrUpload, saveStoreSettings, exportBackupJson, closeModal, copyText });
+Object.assign(window, { handleAdminLogin, toggleLoginPassword, handleAdminLogout, switchTab, setState, setSearch, setTheme, setPalette, inspectSlipModal, processTopup, openProductModal, saveProduct, openStockModal, addBulkStock, removeStockItem, deleteProduct, toggleAgentStatus, adjustUserCredit, resetUserPin, handleQrUpload, saveStoreSettings, exportBackupJson, closeModal, copyText });
 render();
 </script>
 </body>
