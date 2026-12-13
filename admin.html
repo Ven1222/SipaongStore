@@ -63,6 +63,46 @@
 .cb[data-palette="sage"]{--cb-bg:#e9ebe4;--cb-mesh-a:#cfe3c8;--cb-mesh-b:#e6e2c6;--cb-mesh-c:#c9e2d6;--cb-primary:#2f6b4f;--cb-primary-2:#9ccdb2;--cb-primary-ink:#245640;--cb-primary-soft:#dcede3;--cb-sky:#bfe0c4;--cb-mint:#a9dcc6;--cb-lemon:#ece2a8;--cb-coral:#e9c9a7;--cb-c1:#2f6b4f;--cb-c2:#9ccdb2;--cb-c3:#5c9a3e;--cb-c4:#d0864f;--cb-c5:#c79a2a}
 .cb[data-palette="sage"][data-theme="dark"]{--cb-bg:#0c120f;--cb-mesh-a:rgba(80,160,110,.28);--cb-mesh-b:rgba(200,180,90,.14);--cb-mesh-c:rgba(60,150,130,.2);--cb-primary:#8fd1ad;--cb-primary-ink:#b9e3c8;--cb-primary-soft:rgba(143,209,173,.15);--cb-c1:#8fd1ad;--cb-c2:#c9e8d3;--cb-c3:#a6d36f;--cb-c4:#f0a576;--cb-c5:#e7c159}
 
+/* ===== Halden-inspired Vibe palette: UI only ===== */
+.cb[data-palette="halden"]{
+  --cb-bg:#edf3f2;--cb-mesh-a:#c4e5e0;--cb-mesh-b:#d7e8f4;--cb-mesh-c:#f0e5d9;
+  --cb-glass:rgba(255,255,255,.62);--cb-glass-2:rgba(255,255,255,.82);--cb-glass-3:rgba(255,255,255,.96);--cb-rim:rgba(255,255,255,.92);
+  --cb-float:#ffffff;--cb-surface:#ffffff;--cb-surface-2:rgba(18,112,122,.055);
+  --cb-well:rgba(18,42,48,.055);--cb-line:rgba(18,42,48,.09);--cb-line-2:rgba(18,42,48,.15);
+  --cb-shadow:0 1px 0 rgba(255,255,255,.9) inset,0 22px 50px -34px rgba(19,65,70,.28);
+  --cb-shadow-pop:0 24px 65px -24px rgba(15,55,61,.28),0 2px 8px rgba(15,55,61,.06);
+  --cb-text:#14282c;--cb-muted:#53676a;--cb-faint:#718386;
+  --cb-primary:#12707a;--cb-primary-2:#6db9b5;--cb-primary-ink:#0e6068;--cb-primary-soft:#d9eeeb;
+  --cb-pill:#123c42;--cb-on-pill:#f3fbfa;--cb-dock:#123c42;--cb-on-dock:#f3fbfa;
+  --cb-sky:#d5e9f2;--cb-mint:#c9e9df;--cb-coral:#f2d7ca;--cb-lemon:#f2e8bd;
+  --cb-c1:#12707a;--cb-c2:#6db9b5;--cb-c3:#4a9c7b;--cb-c4:#d28b6c;--cb-c5:#c6a24b;
+  --cb-up:#26775e;--cb-up-soft:#dff2e9;--cb-down:#b65342;--cb-down-soft:#fae7e2;--cb-warn:#8a651e;--cb-warn-soft:#f7efd9;
+}
+.cb[data-palette="halden"][data-theme="dark"]{
+  --cb-bg:#0c191c;--cb-mesh-a:rgba(18,112,122,.28);--cb-mesh-b:rgba(55,126,139,.2);--cb-mesh-c:rgba(178,132,94,.12);
+  --cb-glass:rgba(255,255,255,.055);--cb-glass-2:rgba(255,255,255,.085);--cb-glass-3:#1b2b30;--cb-rim:rgba(255,255,255,.08);
+  --cb-float:#1a2a2f;--cb-surface:#17272c;--cb-surface-2:rgba(255,255,255,.055);
+  --cb-well:rgba(255,255,255,.06);--cb-line:rgba(255,255,255,.08);--cb-line-2:rgba(255,255,255,.15);
+  --cb-shadow:0 1px 0 rgba(255,255,255,.04) inset,0 24px 55px -30px rgba(0,0,0,.72);
+  --cb-shadow-pop:0 24px 60px -18px rgba(0,0,0,.72),0 0 0 1px rgba(255,255,255,.07);
+  --cb-text:#e8f2f1;--cb-muted:#a9bfbd;--cb-faint:#829a99;
+  --cb-primary:#70c5bd;--cb-primary-2:#9bd8d0;--cb-primary-ink:#a4ddd6;--cb-primary-soft:rgba(112,197,189,.15);
+  --cb-pill:#d8f0ec;--cb-on-pill:#102326;--cb-dock:rgba(255,255,255,.08);--cb-on-dock:#e8f2f1;
+  --cb-sky:#29434a;--cb-mint:#24443f;--cb-coral:#4b3530;--cb-lemon:#49422d;
+  --cb-c1:#70c5bd;--cb-c2:#a0d8d1;--cb-c3:#72c69d;--cb-c4:#e0a184;--cb-c5:#e2c06e;
+  --cb-up:#78d6b0;--cb-up-soft:rgba(120,214,176,.13);--cb-down:#f0a08e;--cb-down-soft:rgba(240,160,142,.13);--cb-warn:#e7c477;--cb-warn-soft:rgba(231,196,119,.13);
+}
+.cb[data-palette="halden"] .cb-pane{border-radius:24px;backdrop-filter:blur(18px)}
+.cb[data-palette="halden"] .cb-btn{border-radius:13px;min-height:40px}
+.cb[data-palette="halden"] .cb-btn-ink{background:linear-gradient(135deg,#123f45,#12707a);box-shadow:0 7px 18px rgba(18,112,122,.18)}
+.cb[data-palette="halden"] .cb-tabs{border-radius:16px;padding:5px}
+.cb[data-palette="halden"] .cb-tab{border-radius:12px}
+.cb[data-palette="halden"] .cb-tab[aria-current="page"]{background:linear-gradient(135deg,#123f45,#12707a);box-shadow:0 5px 14px rgba(18,112,122,.18)}
+.cb[data-palette="halden"] .cb-input{border-radius:12px}
+.cb[data-palette="halden"] .cb-tile{border-radius:24px;box-shadow:0 12px 30px -24px rgba(18,65,70,.35)}
+.cb[data-palette="halden"] .cb-dock-btn[aria-current="page"]{background:rgba(109,185,181,.2)}
+.cb[data-palette="halden"] .cb-dock-btn[aria-current="page"]::after{background:#83d8c5}
+
 .cb *,.cb *::before,.cb *::after{box-sizing:border-box}
 .cb button{cursor:pointer}
 .cb :focus-visible{outline:2px solid var(--cb-text);outline-offset:2px}
@@ -115,7 +155,7 @@ textarea.cb-input{height:auto;padding:10px 14px}
 </style>
 </head>
 <body class="min-h-screen">
-<div id="root" class="cb relative isolate min-h-screen w-full overflow-x-clip" data-theme="light" data-palette="mono">
+<div id="root" class="cb relative isolate min-h-screen w-full overflow-x-clip" data-theme="light" data-palette="halden">
   <div class="cb-mesh pointer-events-none fixed inset-0 -z-10 overflow-hidden" aria-hidden="true"><i></i><i></i><i></i></div>
   <div id="toast-container" class="fixed top-4 right-4 z-[90] flex flex-col gap-2.5 max-w-sm w-full pointer-events-none"></div>
   <div id="modal-backdrop" class="fixed inset-0 z-[80] hidden items-center justify-center p-4 bg-[rgba(14,24,32,.35)] backdrop-blur-[6px]">
@@ -149,7 +189,7 @@ const safeImg = s => String(s || '').startsWith('data:image/') ? s : '';
 const formatLAK = v => Number(v || 0).toLocaleString('en-US') + ' ກີບ';
 const initialsOf = n => String(n || '?').split(/\s+/).filter(Boolean).slice(0, 2).map(w => w.charAt(0).toUpperCase()).join('') || '?';
 
-let ui = { theme: 'light', palette: 'mono' };
+let ui = { theme: 'light', palette: 'halden' };
 try { ui = { ...ui, ...JSON.parse(localStorage.getItem('sp_admin_ui') || '{}') }; } catch (e) {}
 function applyUi() { root.dataset.theme = ui.theme; root.dataset.palette = ui.palette; try { localStorage.setItem('sp_admin_ui', JSON.stringify(ui)); } catch (e) {} }
 applyUi();
@@ -452,7 +492,7 @@ function renderOrders() {
 }
 function renderSettings() {
   const s = storeData.settings || {}, f = (id, l, v, c = '') => `<div class="${c}"><label class="text-xs font-bold cb-muted">${l}</label><input id="${id}" value="${esc(v || '')}" class="cb-input mt-1"></div>`;
-  const pal = [['mono', 'Mono', ['#121212', '#fff', '#e2e2de', '#a6a6a1']], ['pastel', 'Pastel', ['#a9d2f1', '#a7e1ca', '#f1e08f', '#f6b4a3']], ['ocean', 'Ocean', ['#173f5f', '#9fcbef', '#9fdce0', '#8fc6d6']], ['sage', 'Sage', ['#234a3a', '#bfe0c4', '#ece2a8', '#e9c9a7']]];
+  const pal = [['halden', 'Halden', ['#12707a', '#6db9b5', '#d9eeeb', '#f2d7ca']], ['mono', 'Mono', ['#121212', '#fff', '#e2e2de', '#a6a6a1']], ['pastel', 'Pastel', ['#a9d2f1', '#a7e1ca', '#f1e08f', '#f6b4a3']], ['ocean', 'Ocean', ['#173f5f', '#9fcbef', '#9fdce0', '#8fc6d6']], ['sage', 'Sage', ['#234a3a', '#bfe0c4', '#ece2a8', '#e9c9a7']]];
   return `<div class="grid max-w-3xl gap-5 cb-in">
   <section class="cb-pane p-5 sm:p-6 grid gap-4"><div><h2 class="text-[17px] font-semibold">ຮູບແບບການສະແດງ</h2><p class="cb-faint text-[13px]">ມີຜົນທັນທີ ແລະ ຈື່ໄວ້ໃນອຸປະກອນນີ້</p></div>
     <div class="flex flex-wrap items-center justify-between gap-3"><b class="font-semibold">ໂໝດ</b>${segmented('__theme', [['light', '☀️ ສະຫວ່າງ'], ['dark', '🌙 ມືດ']], ui.theme).replace(/setState\(&quot;__theme&quot;,&quot;(\w+)&quot;\)/g, 'setTheme(&quot;$1&quot;)')}</div>
