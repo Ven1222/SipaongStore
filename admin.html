@@ -180,7 +180,6 @@ const FIREBASE_CONFIG = {
 };
 
 let auth = null, db = null, storeRef = null, unsubscribeDb = null;
-const ADMIN_UID = 'mfv4C1fITHgPIboJciQsRJolzr72';
 let authNotice = '';
 const root = document.getElementById('root');
 
@@ -246,33 +245,14 @@ async function syncToCloud(msg = 'ບັນທຶກຂໍ້ມູນສຳເ�
   catch (err) { state.isSaving = false; showToast('ເກີດຂໍ້ຜິດພາດໃນການບັນທຶກ: ' + err.message, 'error'); }
 }
 
-/* ---------- auth + admin gate ---------- */
+/* ---------- auth: simple email + password ---------- */
 try {
   const app = initializeApp(FIREBASE_CONFIG);
   auth = getAuth(app); db = getDatabase(app); storeRef = ref(db, 'sipasongstore/main');
-  onAuthStateChanged(auth, async (user) => {
-    if (user) {
-      authNotice = '';
-      let adminValue = null;
-      try {
-        if (user.uid !== ADMIN_UID) {
-          authNotice = `ບັນຊີນີ້ບໍ່ແມ່ນ Admin UID ທີ່ກຳນົດ. UID ທີ່ Login: ${user.uid}`;
-        } else {
-          adminValue = (await get(ref(db, 'admins/' + user.uid))).val();
-          if (adminValue !== true) {
-            authNotice = `ບໍ່ພົບສິດ Admin ສຳລັບ UID: ${user.uid}. ກວດເບິ່ງ Realtime Database > admins > ${user.uid} ໃຫ້ມີຄ່າ true.`;
-          }
-        }
-      } catch (e) {
-        console.error('Admin permission check failed:', e);
-        authNotice = `ກວດສິດ Admin ບໍ່ສຳເລັດ (${e.code || e.message}). ກວດ Database Rules ແລະ Firebase project/database URL.`;
-      }
-      if (authNotice) {
-        try { await signOut(auth); } catch (signOutError) { console.error(signOutError); }
-        user = null;
-      }
-    }
-    state.adminUser = user; state.authChecked = true;
+  onAuthStateChanged(auth, (user) => {
+    authNotice = '';
+    state.adminUser = user || null;
+    state.authChecked = true;
     if (unsubscribeDb) { unsubscribeDb(); unsubscribeDb = null; }
     if (user) {
       unsubscribeDb = onValue(storeRef, (snap) => {
@@ -281,9 +261,9 @@ try {
           storeData = normalize(snap.val());
           const next = storeData.topups.filter(t => t.status === 'pending').length;
           if (next > prev) { playBeep(); showToast('🔔 ມີລາຍການແຈ້ງໂອນເງິນໃໝ່ເຂົ້າມາ!', 'info'); }
-        } else { set(storeRef, normalize(storeData)).catch(console.error); }
+        } else { set(storeRef, normalize(storeData)).catch(err => showToast('ບັນທຶກຂໍ້ມູນບໍ່ໄດ້: ' + err.message, 'error')); }
         render();
-      }, (err) => { showToast('ອ່ານຂໍ້ມູນບໍ່ໄດ້: ' + err.message, 'error'); render(); });
+      }, (err) => { showToast('ບໍ່ມີສິດເຂົ້າຖານຂໍ້ມູນ: ' + (err.code || err.message), 'error'); render(); });
     }
     render();
   }, (err) => { state.authChecked = true; showToast('ກວດສອບການ Login ບໍ່ໄດ້: ' + err.message, 'error'); render(); });
