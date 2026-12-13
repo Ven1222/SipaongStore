@@ -12,9 +12,9 @@
     <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
     <style>
         :root {
-            --bg-obsidian: #05070E;
-            --card-surface: rgba(12, 17, 32, 0.82);
-            --border-hairline: rgba(255, 255, 255, 0.08);
+            --bg-obsidian: #03050A;
+            --card-surface: rgba(11, 16, 30, 0.85);
+            --border-hairline: rgba(255, 255, 255, 0.09);
         }
 
         * {
@@ -29,16 +29,21 @@
             -webkit-font-smoothing: antialiased;
         }
 
-        /* Architectural Dot-Matrix Grid Background */
+        /* Architectural Dot-Matrix + Subtle Grid Mask */
         .bg-dot-matrix {
-            background-image: radial-gradient(rgba(148, 163, 184, 0.14) 1px, transparent 1px);
-            background-size: 24px 24px;
+            background-image:
+                radial-gradient(rgba(148, 163, 184, 0.16) 1px, transparent 1px),
+                linear-gradient(to right, rgba(255, 255, 255, 0.02) 1px, transparent 1px),
+                linear-gradient(to bottom, rgba(255, 255, 255, 0.02) 1px, transparent 1px);
+            background-size: 24px 24px, 72px 72px, 72px 72px;
+            mask-image: radial-gradient(ellipse 85% 75% at 50% 15%, #000 55%, transparent 100%);
+            -webkit-mask-image: radial-gradient(ellipse 85% 75% at 50% 15%, #000 55%, transparent 100%);
         }
 
         /* Ambient Aurora Orbs */
         @keyframes auroraFloat {
             0%, 100% { transform: translate3d(0, 0, 0) scale(1); }
-            50% { transform: translate3d(24px, -18px, 0) scale(1.06); }
+            50% { transform: translate3d(28px, -22px, 0) scale(1.08); }
         }
         .aurora-orb-1 {
             animation: auroraFloat 14s ease-in-out infinite;
@@ -47,13 +52,15 @@
             animation: auroraFloat 18s ease-in-out infinite reverse;
         }
 
-        /* 21st.dev Bento Spotlight Card (Clean 2D elevation without distorting Lao text) */
+        /* 21st.dev Ultra Bento Spotlight Card */
         .bento-card {
             position: relative;
-            background: linear-gradient(180deg, rgba(16, 22, 41, 0.88) 0%, rgba(10, 14, 27, 0.94) 100%);
+            background: linear-gradient(180deg, rgba(16, 23, 44, 0.88) 0%, rgba(9, 13, 25, 0.96) 100%);
             border: 1px solid var(--border-hairline);
-            box-shadow: 0 10px 30px -12px rgba(0, 0, 0, 0.7), inset 0 1px 0 0 rgba(255, 255, 255, 0.07);
-            transition: transform 0.25s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.25s ease, box-shadow 0.25s ease;
+            box-shadow:
+                0 14px 36px -14px rgba(0, 0, 0, 0.85),
+                inset 0 1px 0 0 rgba(255, 255, 255, 0.1);
+            transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.28s ease, box-shadow 0.28s ease;
             overflow: hidden;
         }
 
@@ -63,9 +70,10 @@
             inset: 0;
             border-radius: inherit;
             background: radial-gradient(
-                420px circle at var(--mouse-x, 50%) var(--mouse-y, 50%),
-                rgba(99, 102, 241, 0.14),
-                transparent 65%
+                440px circle at var(--mouse-x, 50%) var(--mouse-y, 50%),
+                rgba(99, 102, 241, 0.18),
+                rgba(56, 189, 248, 0.06) 40%,
+                transparent 70%
             );
             opacity: 0;
             transition: opacity 0.3s ease;
@@ -73,10 +81,25 @@
             z-index: 1;
         }
 
+        .bento-card::after {
+            content: "";
+            position: absolute;
+            top: 0;
+            left: 15%;
+            right: 15%;
+            height: 1px;
+            background: linear-gradient(90deg, transparent, rgba(165, 180, 252, 0.45), transparent);
+            pointer-events: none;
+            z-index: 2;
+        }
+
         .bento-card:hover {
-            transform: translateY(-4px);
-            border-color: rgba(129, 140, 248, 0.42);
-            box-shadow: 0 22px 44px -16px rgba(79, 70, 229, 0.28), inset 0 1px 0 0 rgba(255, 255, 255, 0.14);
+            transform: translateY(-5px);
+            border-color: rgba(129, 140, 248, 0.5);
+            box-shadow:
+                0 26px 50px -16px rgba(79, 70, 229, 0.35),
+                0 0 0 1px rgba(129, 140, 248, 0.2),
+                inset 0 1px 0 0 rgba(255, 255, 255, 0.18);
         }
 
         .bento-card:hover::before {
@@ -95,12 +118,12 @@
             padding: 1.5px;
             border-radius: 14px;
             overflow: hidden;
-            background: rgba(99, 102, 241, 0.35);
+            background: rgba(99, 102, 241, 0.4);
             transition: transform 0.15s ease, box-shadow 0.25s ease;
         }
 
         .beam-btn-wrap:hover {
-            box-shadow: 0 0 24px -4px rgba(99, 102, 241, 0.55);
+            box-shadow: 0 0 28px -4px rgba(99, 102, 241, 0.65);
         }
 
         .beam-btn-wrap:active {
@@ -110,8 +133,39 @@
         .beam-btn-spinner {
             position: absolute;
             inset: -120%;
-            background: conic-gradient(from 0deg, transparent 0%, #818cf8 25%, #38bdf8 50%, transparent 70%);
-            animation: spinBeam 3.2s linear infinite;
+            background: conic-gradient(from 0deg, transparent 0%, #a5b4fc 25%, #38bdf8 50%, transparent 70%);
+            animation: spinBeam 3s linear infinite;
+            pointer-events: none;
+        }
+
+        .beam-btn-inner {
+            position: relative;
+            z-index: 1;
+            width: 100%;
+            border-radius: 12.5px;
+            background: linear-gradient(135deg, #4F46E5 0%, #312E81 100%);
+            color: #FFFFFF;
+            transition: background 0.2s ease;
+        }
+
+        .beam-btn-wrap:hover .beam-btn-inner {
+            background: linear-gradient(135deg, #6366F1 0%, #4338CA 100%);
+        }
+
+        /* Shimmer Text & Hero Light Streak */
+        @keyframes heroSweep {
+            0% { transform: translateX(-100%) skewX(-20deg); }
+            100% { transform: translateX(250%) skewX(-20deg); }
+        }
+        .hero-shimmer::after {
+            content: "";
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 40%;
+            height: 100%;
+            background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.04), transparent);
+            animation: heroSweep 7s ease-in-out infinite;
             pointer-events: none;
         }
 
@@ -212,12 +266,13 @@
         }
     </style>
 </head>
-<body class="min-h-screen flex flex-col bg-[#05070E] text-slate-100 selection:bg-indigo-500 selection:text-white">
+<body class="min-h-screen flex flex-col bg-[#03050A] text-slate-100 selection:bg-indigo-500 selection:text-white">
 
     <!-- Architectural Dot Matrix & Ambient Aurora Glows -->
     <div class="fixed inset-0 bg-dot-matrix pointer-events-none z-0"></div>
-    <div class="fixed -top-28 left-1/4 w-[32rem] h-[32rem] bg-indigo-600/20 rounded-full blur-[120px] pointer-events-none z-0 aurora-orb-1"></div>
-    <div class="fixed bottom-0 right-1/5 w-[28rem] h-[28rem] bg-sky-500/15 rounded-full blur-[120px] pointer-events-none z-0 aurora-orb-2"></div>
+    <div class="fixed -top-32 left-1/4 w-[36rem] h-[36rem] bg-indigo-600/25 rounded-full blur-[130px] pointer-events-none z-0 aurora-orb-1"></div>
+    <div class="fixed top-1/3 right-1/6 w-[30rem] h-[30rem] bg-sky-500/15 rounded-full blur-[130px] pointer-events-none z-0 aurora-orb-2"></div>
+    <div class="fixed -bottom-24 left-1/3 w-[28rem] h-[28rem] bg-purple-600/15 rounded-full blur-[130px] pointer-events-none z-0"></div>
 
     <!-- Toast Notification Container -->
     <div id="toast-container" class="fixed top-5 right-5 z-50 flex flex-col gap-2.5 max-w-sm w-full pointer-events-none px-4 sm:px-0"></div>
@@ -310,9 +365,12 @@
             search: ''
         };
 
-        // Helper: Remove all emojis safely so the UI stays 100% clean
+        // Helper: Remove all emojis, symbols, and variation selectors safely across all fields
         function stripEmojis(str) {
-            return String(str || '').replace(/[\p{Extended_Pictographic}\uFE0F]/gu, '').trim();
+            return String(str || '')
+                .replace(/[\p{Extended_Pictographic}\p{Emoji_Presentation}\uFE0E\uFE0F\u200D]/gu, '')
+                .replace(/\s{2,}/g, ' ')
+                .trim();
         }
 
         // Helper: Safe Lucide icon renderer
@@ -915,9 +973,9 @@
                                     </div>
                                 </div>
                                 <div>
-                                    <div class="font-extrabold text-base sm:text-lg tracking-tight text-white leading-none">${stripEmojis(storeData.settings.storeName)}</div>
+                                    <div class="font-extrabold text-base sm:text-lg tracking-tight bg-clip-text text-transparent bg-gradient-to-r from-white via-white to-indigo-200 leading-none">${stripEmojis(storeData.settings.storeName)}</div>
                                     <div class="inline-flex items-center gap-1.5 text-[10px] font-bold mt-1.5 ${isCloudSynced ? 'text-emerald-400' : 'text-amber-400'}">
-                                        <span class="w-1.5 h-1.5 rounded-full ${isCloudSynced ? 'bg-emerald-400 animate-pulse' : 'bg-amber-400'}"></span>
+                                        <span class="w-1.5 h-1.5 rounded-full ${isCloudSynced ? 'bg-emerald-400 animate-pulse shadow-[0_0_8px_#34d399]' : 'bg-amber-400'}"></span>
                                         <span>${isCloudSynced ? 'ອອນລາຍ Real-time' : 'ກຳລັງເຊື່ອມຕໍ່...'}</span>
                                     </div>
                                 </div>
@@ -945,7 +1003,7 @@
                                         <div class="text-xs font-extrabold text-emerald-300 tabular-nums">${formatLAK(user.credit)}</div>
                                     </div>
                                     <button onclick="logoutUser()" class="bg-white/[0.07] hover:bg-white/[0.13] border border-white/10 text-white px-3 py-2 rounded-xl text-xs font-bold flex items-center gap-1.5 transition">
-                                        <span class="max-w-[85px] truncate">${user.name}</span>
+                                        <span class="max-w-[85px] truncate">${stripEmojis(user.name)}</span>
                                         ${isApprovedAgent
                                             ? '<span class="px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 text-[10px] font-extrabold">VIP</span>'
                                             : isPendingAgent
@@ -996,33 +1054,40 @@
                         </div>
                     ` : ''}
 
-                    <!-- 21st.dev Bento Hero Banner -->
-                    <div class="bento-card rounded-[28px] p-6 sm:p-8">
+                    <!-- 21st.dev Ultra Bento Hero Banner -->
+                    <div class="bento-card hero-shimmer rounded-[28px] p-6 sm:p-8">
+                        <div class="absolute -top-24 -left-24 w-72 h-72 bg-indigo-500/20 rounded-full blur-3xl pointer-events-none"></div>
                         <div class="relative z-10 grid grid-cols-1 lg:grid-cols-12 gap-6 items-center">
-                            <div class="lg:col-span-8 space-y-3">
-                                <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-indigo-500/15 border border-indigo-400/25 text-indigo-300 text-xs font-extrabold">
-                                    <i data-lucide="sparkles" class="w-3.5 h-3.5"></i>
+                            <div class="lg:col-span-8 space-y-3.5">
+                                <div class="inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-indigo-500/15 border border-indigo-400/30 text-indigo-300 text-xs font-extrabold shadow-[0_0_20px_rgba(99,102,241,0.2)]">
+                                    <i data-lucide="sparkles" class="w-3.5 h-3.5 text-sky-400"></i>
                                     <span>ປະກາດຈາກ ${stripEmojis(storeData.settings.storeName)}</span>
                                 </div>
-                                <h1 class="text-xl sm:text-2xl lg:text-[28px] font-extrabold text-white leading-snug tracking-tight">
+                                <h1 class="text-xl sm:text-2xl lg:text-[28px] font-extrabold bg-clip-text text-transparent bg-gradient-to-b from-white via-white to-slate-300 leading-snug tracking-tight">
                                     ${stripEmojis(storeData.settings.announcement)}
                                 </h1>
-                                <div class="flex flex-wrap items-center gap-4 pt-1 text-xs text-slate-400 font-medium">
-                                    <span class="inline-flex items-center gap-1.5"><i data-lucide="zap" class="w-3.5 h-3.5 text-sky-400"></i> ຮັບບັນຊີທັນທີອັດຕະໂນມັດ</span>
-                                    <span class="inline-flex items-center gap-1.5"><i data-lucide="shield-check" class="w-3.5 h-3.5 text-emerald-400"></i> ຮັບປະກັນຕະຫຼອດການໃຊ້ງານ</span>
+                                <div class="flex flex-wrap items-center gap-3 pt-1 text-xs text-slate-300 font-medium">
+                                    <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg bg-white/[0.04] border border-white/[0.07]">
+                                        <i data-lucide="zap" class="w-3.5 h-3.5 text-sky-400"></i>
+                                        <span>ຮັບບັນຊີທັນທີອັດຕະໂນມັດ</span>
+                                    </span>
+                                    <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg bg-white/[0.04] border border-white/[0.07]">
+                                        <i data-lucide="shield-check" class="w-3.5 h-3.5 text-emerald-400"></i>
+                                        <span>ຮັບປະກັນຕະຫຼອດການໃຊ້ງານ</span>
+                                    </span>
                                 </div>
                             </div>
 
                             <!-- Right Bento Action Card -->
-                            <div class="lg:col-span-4 bg-white/[0.035] border border-white/10 rounded-2xl p-5 space-y-3.5 shadow-[inset_0_1px_0_0_rgba(255,255,255,0.08)]">
+                            <div class="lg:col-span-4 bg-gradient-to-b from-white/[0.06] to-white/[0.02] border border-white/10 rounded-2xl p-5 space-y-3.5 shadow-[inset_0_1px_0_0_rgba(255,255,255,0.12)]">
                                 <div class="flex items-center justify-between text-xs">
                                     <span class="text-slate-400 font-semibold">${user ? 'ຍອດເຄດິດຂອງທ່ານ' : 'ສະຖານະບັນຊີ'}</span>
-                                    <span class="px-2.5 py-0.5 rounded-md bg-indigo-500/20 text-indigo-300 font-bold text-[11px] inline-flex items-center gap-1">
+                                    <span class="px-2.5 py-0.5 rounded-md bg-indigo-500/20 border border-indigo-400/25 text-indigo-300 font-bold text-[11px] inline-flex items-center gap-1">
                                         <i data-lucide="${isApprovedAgent ? 'award' : user ? 'user-check' : 'user'}" class="w-3 h-3"></i>
                                         <span>${isApprovedAgent ? 'ຕົວແທນ VIP' : user ? 'ສະມາຊິກ' : 'ຜູ້ເຂົ້າຊົມ'}</span>
                                     </span>
                                 </div>
-                                <div class="text-2xl font-extrabold text-white tabular-nums">
+                                <div class="text-2xl font-extrabold text-white tabular-nums tracking-tight">
                                     ${user ? formatLAK(user.credit) : 'ຍັງບໍ່ໄດ້ເຂົ້າສູ່ລະບົບ'}
                                 </div>
                                 <div class="beam-btn-wrap w-full">
@@ -1071,13 +1136,16 @@
                                 // STRICT PRICING RULE: Only approved agents see agentPrice; all others see customerPrice ONLY.
                                 const displayPrice = isApprovedAgent ? prod.agentPrice : prod.customerPrice;
                                 const cleanBadge = stripEmojis(prod.badge);
+                                const cleanName = stripEmojis(prod.name);
+                                const cleanDuration = stripEmojis(prod.duration);
+                                const cleanDesc = stripEmojis(prod.description);
 
                                 return `
                                     <div class="bento-card rounded-[28px] flex flex-col justify-between group">
                                         <div class="relative z-10">
                                             <!-- Layered Gradient Icon Header -->
                                             <div class="relative p-5 pb-4 overflow-hidden border-b border-white/[0.08]">
-                                                <div class="absolute -top-10 -right-10 w-36 h-36 rounded-full bg-gradient-to-br ${prod.gradient || 'from-indigo-500 to-sky-500'} opacity-30 blur-2xl group-hover:opacity-50 transition-opacity pointer-events-none"></div>
+                                                <div class="absolute -top-10 -right-10 w-40 h-40 rounded-full bg-gradient-to-br ${prod.gradient || 'from-indigo-500 to-sky-500'} opacity-35 blur-2xl group-hover:opacity-60 transition-opacity pointer-events-none"></div>
 
                                                 <div class="relative flex items-start justify-between gap-3">
                                                     <div class="flex items-center gap-3.5">
@@ -1087,8 +1155,8 @@
                                                             </div>
                                                         </div>
                                                         <div>
-                                                            <h3 class="font-extrabold text-base sm:text-lg text-white leading-snug tracking-tight">${prod.name}</h3>
-                                                            <span class="inline-block text-xs text-slate-400 mt-0.5 font-medium">${prod.duration}</span>
+                                                            <h3 class="font-extrabold text-base sm:text-lg text-white leading-snug tracking-tight">${cleanName}</h3>
+                                                            <span class="inline-block text-xs text-slate-400 mt-0.5 font-medium">${cleanDuration}</span>
                                                         </div>
                                                     </div>
                                                 </div>
@@ -1098,7 +1166,7 @@
                                             <div class="p-5 pb-4 space-y-3">
                                                 <div class="flex items-center justify-between gap-2">
                                                     ${cleanBadge
-                                                        ? `<span class="px-2.5 py-0.5 rounded-full bg-indigo-500/15 text-indigo-300 border border-indigo-400/25 text-[11px] font-extrabold">${cleanBadge}</span>`
+                                                        ? `<span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-indigo-500/15 text-indigo-300 border border-indigo-400/25 text-[11px] font-extrabold"><i data-lucide="sparkles" class="w-3 h-3"></i><span>${cleanBadge}</span></span>`
                                                         : '<span></span>'
                                                     }
                                                     <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold ${stockCount > 0 ? 'bg-emerald-500/15 text-emerald-300 border border-emerald-400/25' : 'bg-rose-500/15 text-rose-300 border border-rose-400/25'}">
@@ -1106,7 +1174,7 @@
                                                         ${stockCount > 0 ? `ພ້ອມສົ່ງ (${stockCount})` : 'ໝົດສະຕ໊ອກ'}
                                                     </span>
                                                 </div>
-                                                <p class="text-xs text-slate-300/90 leading-relaxed line-clamp-2">${prod.description}</p>
+                                                <p class="text-xs text-slate-300/90 leading-relaxed line-clamp-2">${cleanDesc}</p>
                                             </div>
                                         </div>
 
@@ -1287,7 +1355,7 @@
                                     <div class="flex justify-between items-start gap-3">
                                         <div>
                                             <span class="text-xs font-mono text-indigo-400 font-bold">#${o.id}</span>
-                                            <h3 class="font-extrabold text-white mt-0.5">${o.productName}</h3>
+                                            <h3 class="font-extrabold text-white mt-0.5">${stripEmojis(o.productName)}</h3>
                                             <div class="text-[11px] text-slate-400 mt-0.5">${o.createdAt}</div>
                                         </div>
                                         <div class="font-extrabold text-emerald-400 tabular-nums">${formatLAK(o.pricePaid)}</div>
